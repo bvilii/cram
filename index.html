@@ -96,10 +96,6 @@ details.help ol{padding-left:22px;margin:10px 0}
 .flash-top{display:flex;align-items:center;gap:12px;margin:4px 0}
 .stage{perspective:1400px;margin:12px 0;touch-action:none;user-select:none;-webkit-user-select:none;outline:none}
 .swipe{position:relative;transition:transform .22s ease,opacity .22s ease}
-.verdict{position:absolute;top:14px;z-index:2;padding:4px 12px;border-radius:10px;border:3px solid;font-weight:800;font-size:18px;background:var(--surface);opacity:0;pointer-events:none;transition:opacity .1s}
-.verdict.ok{right:16px;color:var(--ok);transform:rotate(8deg)}
-.verdict.bad{left:16px;color:var(--bad);transform:rotate(-8deg)}
-.swipe[data-dir=ok] .verdict.ok,.swipe[data-dir=bad] .verdict.bad{opacity:1}
 .face.scrolls{touch-action:pan-y;place-items:start center}
 /* the flashcards screen fills the window and does not scroll */
 html.lock,html.lock body{height:100%;overflow:hidden;overscroll-behavior:none}
@@ -742,8 +738,7 @@ function viewFlash(d, subset) {
   const bar = el('i');
   const front = el('div', { class: 'face card' }), backFace = el('div', { class: 'face back card' });
   const flip = el('div', { class: 'flip' }, front, backFace);
-  const swipe = el('div', { class: 'swipe' }, flip,
-    el('span', { class: 'verdict ok' }, 'Know it'), el('span', { class: 'verdict bad' }, 'Still learning'));
+  const swipe = el('div', { class: 'swipe' }, flip);
   const stage = el('div', { class: 'stage', tabindex: 0, 'aria-label': 'Card. Tap to flip.' }, swipe);
   const starBtn = iconBtn('star', 'Star this card', () => { const c = order[i]; if (!c) return; c.star = !c.star; starBtn.classList.toggle('on', c.star); save(); }, 'star');
   const area = el('div', { class: 'flash-area' },
