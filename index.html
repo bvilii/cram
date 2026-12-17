@@ -94,12 +94,26 @@ details.help ol{padding-left:22px;margin:10px 0}
 .prev-row+.prev-row{border-top:1px solid var(--border)}
 /* flashcards */
 .flash-top{display:flex;align-items:center;gap:12px;margin:4px 0}
-.stage{perspective:1400px;margin:12px 0;touch-action:pan-y;user-select:none;-webkit-user-select:none;outline:none}
-.swipe{transition:transform .22s ease,opacity .22s ease}
+.stage{perspective:1400px;margin:12px 0;touch-action:none;user-select:none;-webkit-user-select:none;outline:none}
+.swipe{position:relative;transition:transform .22s ease,opacity .22s ease}
+.verdict{position:absolute;top:14px;z-index:2;padding:4px 12px;border-radius:10px;border:3px solid;font-weight:800;font-size:18px;background:var(--surface);opacity:0;pointer-events:none;transition:opacity .1s}
+.verdict.ok{right:16px;color:var(--ok);transform:rotate(8deg)}
+.verdict.bad{left:16px;color:var(--bad);transform:rotate(-8deg)}
+.swipe[data-dir=ok] .verdict.ok,.swipe[data-dir=bad] .verdict.bad{opacity:1}
+.face.scrolls{touch-action:pan-y;place-items:start center}
+/* the flashcards screen fills the window and does not scroll */
+html.lock,html.lock body{height:100%;overflow:hidden;overscroll-behavior:none}
+html.lock #app{box-sizing:border-box;height:100dvh;display:flex;flex-direction:column;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+html.lock main{flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto}
+html.lock main>.flash-area{flex:1;min-height:0;display:flex;flex-direction:column}
+html.lock .stage{flex:1;min-height:0;display:flex}
+html.lock .swipe{flex:1;display:flex}
+html.lock .flip{flex:1;height:auto}
+html.lock .flash-area>p{margin:6px 0 0}
 .flip{position:relative;height:min(56dvh,420px);transition:transform .45s ease;transform-style:preserve-3d}
 .flip.flipped{transform:rotateY(180deg)}
 .flip.instant{transition:none}
-.face{position:absolute;inset:0;display:grid;place-items:center;padding:40px 22px 24px;text-align:center;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:auto;cursor:pointer}
+.face{position:absolute;inset:0;display:grid;place-items:center;padding:40px 22px 24px;text-align:center;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:auto;cursor:pointer;touch-action:none}
 .face.back{transform:rotateY(180deg)}
 .swipe[data-dir=ok] .face{box-shadow:inset 0 0 0 3px var(--ok)}
 .swipe[data-dir=bad] .face{box-shadow:inset 0 0 0 3px var(--bad)}
@@ -728,10 +742,11 @@ function viewFlash(d, subset) {
   const bar = el('i');
   const front = el('div', { class: 'face card' }), backFace = el('div', { class: 'face back card' });
   const flip = el('div', { class: 'flip' }, front, backFace);
-  const swipe = el('div', { class: 'swipe' }, flip);
+  const swipe = el('div', { class: 'swipe' }, flip,
+    el('span', { class: 'verdict ok' }, 'Know it'), el('span', { class: 'verdict bad' }, 'Still learning'));
   const stage = el('div', { class: 'stage', tabindex: 0, 'aria-label': 'Card. Tap to flip.' }, swipe);
   const starBtn = iconBtn('star', 'Star this card', () => { const c = order[i]; if (!c) return; c.star = !c.star; starBtn.classList.toggle('on', c.star); save(); }, 'star');
-  const area = el('div', null,
+  const area = el('div', { class: 'flash-area' },
     el('div', { class: 'flash-top' }, el('div', { class: 'progress grow' }, bar), counter),
     stage,
     el('div', { class: 'flash-btns' },
@@ -744,6 +759,8 @@ function viewFlash(d, subset) {
       starBtn),
     el('p', { class: 'muted small center' }, 'Tap the card to flip it. Swipe right if you know it, left if not.'));
   screen(subset ? 'Flashcards: review' : 'Flashcards', '/deck/' + d.id, null, area);
+  document.documentElement.classList.add('lock');
+  cleanups.push(() => document.documentElement.classList.remove('lock'));
 
   const face = (f, label, text) => f.replaceChildren(el('span', { class: 'hint' }, label), el('div', { class: 'pre ' + sizeClass(text) }, text || '—'));
   function show() {
@@ -754,6 +771,8 @@ function viewFlash(d, subset) {
     void flip.offsetWidth;
     flip.classList.remove('instant');
     face(front, s.ql, s.q); face(backFace, s.al, s.a);
+    // a long text may scroll inside the card; elsewhere every touch drives the swipe
+    for (const f of [front, backFace]) f.classList.toggle('scrolls', f.scrollHeight > f.clientHeight + 2);
     counter.textContent = `${i + 1} / ${order.length}`;
     bar.style.width = (i / order.length * 100) + '%';
     starBtn.classList.toggle('on', c.star);
@@ -764,6 +783,7 @@ function viewFlash(d, subset) {
     busy = true;
     (ok ? know : still).push(order[i]); hist.push(ok);
     const dir = ok ? 1 : -1;
+    swipe.dataset.dir = ok ? 'ok' : 'bad';
     swipe.style.transform = `translateX(${dir * 120}%) rotate(${dir * 12}deg)`;
     swipe.style.opacity = '0';
     const g = gen;
@@ -796,22 +816,26 @@ function viewFlash(d, subset) {
   }
 
   // tap to flip, swipe to sort
-  let sx = null, dx = 0, pid = null, moved = false;
-  stage.addEventListener('pointerdown', e => { if (busy) return; sx = e.clientX; dx = 0; moved = false; pid = e.pointerId; swipe.style.transition = 'none'; });
+  let sx = null, sy = 0, dx = 0, pid = null, moved = false, lastX = 0, lastT = 0, vx = 0;
+  stage.addEventListener('pointerdown', e => { if (busy) return; sx = e.clientX; sy = e.clientY; dx = 0; vx = 0; lastX = e.clientX; lastT = e.timeStamp; moved = false; pid = e.pointerId; swipe.style.transition = 'none'; });
   stage.addEventListener('pointermove', e => {
     if (sx == null || e.pointerId !== pid) return;
     dx = e.clientX - sx;
-    if (!moved && Math.abs(dx) > 10) { moved = true; try { stage.setPointerCapture(pid); } catch (err) { /* ignore */ } }
+    const dt = e.timeStamp - lastT;
+    if (dt > 0) { vx = (e.clientX - lastX) / dt; lastX = e.clientX; lastT = e.timeStamp; }
+    if (!moved && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(e.clientY - sy)) { moved = true; try { stage.setPointerCapture(pid); } catch (err) { /* ignore */ } }
     if (moved) {
       swipe.style.transform = `translateX(${dx}px) rotate(${dx / 25}deg)`;
-      swipe.dataset.dir = dx > 50 ? 'ok' : dx < -50 ? 'bad' : '';
+      swipe.dataset.dir = dx > 40 ? 'ok' : dx < -40 ? 'bad' : '';
     }
   });
   const reset = () => { sx = null; swipe.style.transition = ''; swipe.style.transform = ''; swipe.dataset.dir = ''; };
   stage.addEventListener('pointerup', e => {
     if (sx == null || e.pointerId !== pid) return;
     sx = null; swipe.style.transition = '';
-    if (moved && Math.abs(dx) > 90) mark(dx > 0);
+    // far enough, or a quick flick in that direction
+    const fling = Math.abs(vx) > 0.5 && Math.abs(dx) > 30 && Math.sign(vx) === Math.sign(dx);
+    if (moved && (Math.abs(dx) > stage.clientWidth * 0.25 || fling)) mark(dx > 0);
     else { reset(); if (!moved) toggle(); }
   });
   stage.addEventListener('pointercancel', reset);
