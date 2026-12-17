@@ -8,8 +8,7 @@ on Android as an app ("Add to Home screen" / "Install app" in Chrome).
 
 - **Sets:** create, edit, star cards, search, and delete.
 - **Import:** paste text exported from Quizlet (a tab between term and definition, a new line
-  between cards), or use commas, dashes or your own separators. You can also open a .txt or .csv file,
-  or share text to Cram from another app once it is installed.
+  between cards), or use commas, dashes or your own separators. You can also open a .txt or .csv file.
 - **Flashcards:** tap to flip, swipe right if you know the card and left if not, undo,
   shuffle, read aloud, then review the cards you missed.
 - **Learn:** rounds of 7 cards. Each card is first asked as multiple choice, then as a written

@@ -2,21 +2,14 @@
   "name": "Cram: flashcards",
   "short_name": "Cram",
   "description": "Flashcards without the hassle: no account, no ads, works offline.",
-  "id": "./",
-  "start_url": "./",
-  "scope": "./",
+  "id": "/cram/",
+  "start_url": "/cram/",
+  "scope": "/cram/",
   "display": "standalone",
-  "orientation": "portrait",
   "background_color": "#f6f7fb",
   "theme_color": "#4f46e5",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
-  ],
-  "share_target": {
-    "action": "./",
-    "method": "GET",
-    "params": { "title": "title", "text": "text" }
-  }
+    { "src": "/cram/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/cram/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
 }
