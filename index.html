@@ -84,6 +84,7 @@ textarea{resize:vertical}
 input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
 .mono{font-family:ui-monospace,Consolas,monospace;font-size:14px}
 .field{display:block;margin:14px 0}
+[hidden]{display:none !important}
 .field>span:first-child,.lbl{display:block;font-size:14px;color:var(--muted);margin-bottom:6px}
 .field>input[type=text]:not(:first-child),.field>.custom{margin-top:8px}
 details.help summary{cursor:pointer;font-weight:600}
@@ -530,6 +531,24 @@ function parseCards(text, termSep, rowSep, swap) {
   }
   return { cards, skipped };
 }
+// Term and definition on lines of their own, as text copied from a Quizlet set page gives it.
+// Blank lines between cards: each block is a card (first line term, the rest definition).
+// Otherwise the non-empty lines are taken in pairs.
+function parseLines(text, swap) {
+  const blocks = text.replace(/\r\n?/g, '\n').split(/\n[ \t]*\n/)
+    .map(b => b.split('\n').map(l => l.trim()).filter(Boolean)).filter(b => b.length);
+  const cards = [];
+  let skipped = 0;
+  const add = (t, x) => cards.push(swap ? [x, t] : [t, x]);
+  if (blocks.length > 1 && blocks.filter(b => b.length > 1).length >= blocks.length * 0.8) {
+    for (const b of blocks) { if (b.length < 2) skipped++; else add(b[0], b.slice(1).join('\n')); }
+  } else {
+    const lines = blocks.flat();
+    for (let i = 0; i + 1 < lines.length; i += 2) add(lines[i], lines[i + 1]);
+    skipped = lines.length % 2;
+  }
+  return { cards, skipped };
+}
 function viewImport(target) {
   const shared = pendingShare; pendingShare = null;
   const st = { term: 'tab', row: 'nl', termC: '', rowC: '', swap: false, manual: false };
@@ -551,15 +570,21 @@ function viewImport(target) {
   } });
   const termCustom = el('input', { type: 'text', class: 'custom', placeholder: 'Your separator, e.g. ::', oninput: e => { st.termC = e.target.value; refresh(); } });
   const rowCustom = el('input', { type: 'text', class: 'custom', placeholder: 'Your separator, e.g. ###  (\\n means a new line)', oninput: e => { st.rowC = e.target.value; refresh(); } });
-  const termSeg = seg([['tab', 'Tab'], ['comma', 'Comma'], ['dash', 'Dash'], ['custom', 'Custom']], st.term, v => { st.term = v; st.manual = true; refresh(); });
+  const termSeg = seg([['tab', 'Tab'], ['line', 'New line'], ['comma', 'Comma'], ['dash', 'Dash'], ['custom', 'Custom']], st.term, v => { st.term = v; st.manual = true; refresh(); });
   const rowSeg = seg([['nl', 'New line'], ['semi', 'Semicolon'], ['custom', 'Custom']], st.row, v => { st.row = v; st.manual = true; refresh(); });
   const preview = el('div');
+  const rowField = el('div', { class: 'field' }, el('span', { class: 'lbl' }, 'Between cards'), rowSeg, rowCustom);
   const btn = el('button', { class: 'btn primary block', onclick: doImport }, 'Import');
 
   function detect() {
     const t = ta.value;
     let term = 'tab';
-    if (!t.includes('\t')) term = / [-–] /.test(t) ? 'dash' : t.includes(',') ? 'comma' : 'tab';
+    if (!t.includes('\t')) {
+      // A separator counts only if nearly every line has it; otherwise term and definition are on lines of their own.
+      const lines = t.split(/\r?\n/).filter(l => l.trim());
+      const most = re => lines.length && lines.filter(l => re.test(l)).length >= lines.length * 0.8;
+      term = lines.length < 2 ? 'tab' : most(/ [-–] /) ? 'dash' : most(/,/) ? 'comma' : 'line';
+    }
     const row = !t.trim().includes('\n') && t.includes(';') && term !== 'custom' ? 'semi' : 'nl';
     st.term = term; st.row = row;
     termSeg.set(term); rowSeg.set(row);
@@ -567,10 +592,12 @@ function viewImport(target) {
   function refresh() {
     termCustom.hidden = st.term !== 'custom';
     rowCustom.hidden = st.row !== 'custom';
+    rowField.hidden = st.term === 'line';
     const ts = { tab: '\t', comma: ',', dash: ' - ', custom: unesc(st.termC) }[st.term];
     const rs = { nl: '\n', semi: ';', custom: unesc(st.rowC) }[st.row];
     const text = st.term === 'dash' ? ta.value.replace(/ – /g, ' - ') : ta.value;
-    parsed = ts && rs ? parseCards(text, ts, rs, st.swap) : { cards: [], skipped: 0 };
+    parsed = st.term === 'line' ? parseLines(text, st.swap)
+      : ts && rs ? parseCards(text, ts, rs, st.swap) : { cards: [], skipped: 0 };
     const n = parsed.cards.length;
     btn.disabled = !n;
     btn.textContent = n ? `Import ${plural(n, 'card')}` : 'Import';
@@ -600,16 +627,16 @@ function viewImport(target) {
     el('details', { class: 'card pad help', open: !target && !db.decks.length },
       el('summary', null, 'How to copy a set from Quizlet'),
       el('ol', null,
-        el('li', null, 'Open the set on the Quizlet website.'),
-        el('li', null, 'Open the ⋯ menu next to the set and choose Export.'),
-        el('li', null, 'Leave "Tab" between term and definition and "New line" between rows.'),
-        el('li', null, 'Press "Copy text", then paste it below.')),
-      el('p', { class: 'muted small', style: 'margin:0' }, 'If your definitions have line breaks in them, choose a custom separator between rows in Quizlet (for example ###) and pick the same one here.')),
+        el('li', null, 'Open the set on the Quizlet website, ideally on a computer.'),
+        el('li', null, 'Scroll down to "Terms in this set".'),
+        el('li', null, 'Click just before the first term, scroll to the end of the list and Shift+click just after the last definition. Copy it (Ctrl+C).'),
+        el('li', null, 'Paste it below. Check that the preview shows as many cards as the set has.')),
+      el('p', { class: 'muted small', style: 'margin:0' }, 'If the set\'s ⋯ menu has Export, that works too: choose "Copy text" there and paste it below.')),
     target ? el('p', { class: 'muted' }, `Adding to "${target.name || 'Untitled set'}"`) : el('label', { class: 'field' }, el('span', null, 'Set title'), title),
     el('label', { class: 'field' }, el('span', null, 'Cards'), ta),
     el('button', { class: 'btn slim', onclick: () => fileIn.click() }, 'Open a text file…'), fileIn,
     el('div', { class: 'field' }, el('span', { class: 'lbl' }, 'Between term and definition'), termSeg, termCustom),
-    el('div', { class: 'field' }, el('span', { class: 'lbl' }, 'Between cards'), rowSeg, rowCustom),
+    rowField,
     el('label', { class: 'check' }, el('input', { type: 'checkbox', onchange: e => { st.swap = e.target.checked; refresh(); } }), 'Swap terms and definitions'),
     preview,
     el('div', { class: 'mt' }, btn));

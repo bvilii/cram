@@ -7,8 +7,9 @@ on Android as an app ("Add to Home screen" / "Install app" in Chrome).
 ## Features
 
 - **Sets:** create, edit, star cards, search, and delete.
-- **Import:** paste text exported from Quizlet (a tab between term and definition, a new line
-  between cards), or use commas, dashes or your own separators. You can also open a .txt or .csv file.
+- **Import:** paste the card list copied from a Quizlet set page (term and definition on lines
+  of their own), text exported from Quizlet (a tab between term and definition), or use commas,
+  dashes or your own separators. You can also open a .txt or .csv file.
 - **Flashcards:** tap to flip, swipe right if you know the card and left if not, undo,
   shuffle, read aloud, then review the cards you missed.
 - **Learn:** rounds of 7 cards. Each card is first asked as multiple choice, then as a written
@@ -21,7 +22,10 @@ on Android as an app ("Add to Home screen" / "Install app" in Chrome).
 
 ## Copying a set from Quizlet
 
-On the Quizlet website, open the set, choose ⋯ → Export, then Copy text, and paste it into Import.
+On the Quizlet website, open the set and scroll down to "Terms in this set". Select the list from
+the first term to the last definition (click before the first term, then Shift+click after the last
+definition), copy it and paste it into Import. Cram recognises the format; check that the preview
+shows as many cards as the set has. If the set's ⋯ menu still offers Export → Copy text, that works too.
 
 ## Hosting
 
