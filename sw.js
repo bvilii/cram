@@ -1,7 +1,7 @@
 // Offline support: serve from the cache first, refresh the cache in the background.
 // A new version is picked up on the next launch after it has been downloaded.
-const CACHE = 'cram-v3';
-const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const CACHE = 'cram-v4';
+const FILES = ['./', './index.html', './decks.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));

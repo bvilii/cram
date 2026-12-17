@@ -145,11 +145,11 @@ details.help ol{padding-left:22px;margin:10px 0}
 <body>
 <div id="app"></div>
 <div id="toast" role="status" aria-live="polite"></div>
+<script src="decks.js"></script>
 <script>
 'use strict';
 /* ---------- storage ---------- */
 const KEY = 'cram.v1';
-const db = loadDb();
 function loadDb() {
   try {
     const d = JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -195,6 +195,32 @@ function cleanDeck(x) {
     })),
   };
 }
+
+// Loaded here, after the helpers above, which loadDb needs.
+const db = loadDb();
+
+/* ---------- built-in sets ---------- */
+// Each built-in set is added once; a deleted one stays deleted. A newer version (v)
+// replaces the cards, keeping stars and progress for cards whose term is unchanged.
+(function addBuiltins() {
+  const seen = db.settings.builtins = Object.assign({}, db.settings.builtins);
+  let changed = false;
+  for (const b of self.BUILTIN_DECKS || []) {
+    const had = seen[b.id] || 0;
+    if (had >= b.v) continue;
+    const old = deckById(b.id);
+    if (had && !old) { seen[b.id] = b.v; changed = true; continue; }
+    const prev = new Map((old ? old.cards : []).map(c => [c.term.trim(), c]));
+    const cards = b.cards.map(c => {
+      const p = prev.get(c.term.trim());
+      return { id: c.id, term: c.term, def: c.def, star: p ? p.star : false, lv: p ? p.lv : 0 };
+    });
+    if (old) old.cards = cards;
+    else db.decks.push(cleanDeck({ id: b.id, name: b.name, cards }));
+    seen[b.id] = b.v; changed = true;
+  }
+  if (changed) saveNow();
+})();
 
 /* ---------- theme ---------- */
 const mq = matchMedia('(prefers-color-scheme: dark)');

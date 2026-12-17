@@ -18,6 +18,7 @@ on Android as an app ("Add to Home screen" / "Install app" in Chrome).
 - **Answer checking:** ignores case and punctuation, and accepts `a / b` alternatives and a
   missing `(note)`. A small typo or a missing accent counts as correct, and you are shown the exact answer.
 - **Backup:** save all your sets to a JSON file, or restore them from one (Settings).
+- **Built-in sets:** sets in `decks.js` are added on first start. A deleted one stays deleted; raising its `v` updates open copies and keeps stars and progress for cards whose term did not change.
 - Light and dark themes.
 
 ## Copying a set from Quizlet
