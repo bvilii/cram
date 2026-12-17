@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'">
+<meta name="theme-color" content="#f6f7fb">
+<meta name="description" content="Flashcards without the hassle: no account, no ads, works offline.">
+<title>Cram</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#f6f7fb;--surface:#fff;--surface2:#eceef6;--text:#1b1d2a;--muted:#646b85;--border:#dde1ee;--accent:#4f46e5;--accent-ink:#fff;--accent-soft:#e7e6fd;--ok:#12855a;--ok-soft:#daf3e6;--bad:#cc3535;--bad-soft:#fde3e3;--warn-soft:#fdf1d6;--star:#e9a800;--radius:14px;--shadow:0 1px 2px rgba(20,20,50,.05),0 4px 14px rgba(20,20,50,.06);color-scheme:light}
+:root[data-theme=dark]{--bg:#0f1117;--surface:#191c26;--surface2:#242838;--text:#e8eaf3;--muted:#9aa1b9;--border:#2c3142;--accent:#8b85ff;--accent-ink:#0f1117;--accent-soft:#29294a;--ok:#3ccf8e;--ok-soft:#163629;--bad:#ff6b6b;--bad-soft:#3f1f27;--warn-soft:#3a3018;--star:#ffc83d;--shadow:none;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+body{min-height:100dvh}
+#app{max-width:680px;margin:0 auto;padding:0 16px calc(32px + env(safe-area-inset-bottom))}
+h2{font-size:18px;margin:0 0 8px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:disabled{cursor:default}
+.bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:4px;margin:0 -4px;padding:calc(8px + env(safe-area-inset-top)) 0 8px;background:var(--bg)}
+.bar h1{flex:1;font-size:20px;margin:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icon{display:inline-grid;place-items:center;width:44px;height:44px;flex:none;border:0;background:none;border-radius:12px;color:var(--text)}
+.icon:hover{background:var(--surface2)}
+.icon svg{width:24px;height:24px}
+.icon.star{color:var(--muted)}
+.icon.star.on{color:var(--star)}
+.icon.star.on svg{fill:currentColor}
+.icon.toggled{color:var(--accent);background:var(--accent-soft)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--border);background:var(--surface);font-weight:600;text-decoration:none}
+.btn svg{width:20px;height:20px}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.btn.good{color:var(--ok);border-color:var(--ok)}
+.btn.bad{color:var(--bad);border-color:var(--bad)}
+.btn.slim{min-height:38px;padding:0 14px;font-size:15px}
+.btn.block{width:100%}
+.btn:disabled{opacity:.45}
+.row{display:flex;gap:10px}
+.row>*{flex:1}
+.stack{display:grid;gap:10px}
+.mt{margin-top:14px}
+.mb{margin-bottom:12px}
+.center{text-align:center}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow)}
+.pad{padding:16px;margin-bottom:12px}
+.list{display:grid;gap:10px}
+.muted{color:var(--muted)}
+.small{font-size:14px}
+.pre{white-space:pre-wrap;word-break:break-word}
+.strong{font-weight:700}
+.progress{height:6px;border-radius:3px;background:var(--surface2);overflow:hidden}
+.progress>i{display:block;height:100%;width:0;background:var(--ok);transition:width .3s}
+.grow{flex:1}
+.deck{display:grid;gap:4px;width:100%;text-align:left;padding:14px 16px}
+.deck b{font-size:17px}
+.deck .progress{margin-top:6px}
+.empty{text-align:center;padding:40px 8px}
+.empty img{width:84px;height:84px;border-radius:22px;margin-bottom:8px}
+.empty .stack{max-width:320px;margin:20px auto 0}
+.fab{position:sticky;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;justify-content:flex-end;margin-top:16px;pointer-events:none}
+.fab .btn{pointer-events:auto;box-shadow:0 6px 20px rgba(79,70,229,.35)}
+.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}
+.mode{display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 8px;font-weight:600}
+.mode svg{width:28px;height:28px;color:var(--accent)}
+.mode:disabled{opacity:.45}
+.opts-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:6px 0}
+.seg{display:inline-flex;flex-wrap:wrap;background:var(--surface2);border-radius:11px;padding:3px;gap:2px}
+.seg button{border:0;background:none;padding:7px 12px;border-radius:8px;font-size:14px;color:var(--muted)}
+.seg button.on{background:var(--surface);color:var(--text);box-shadow:var(--shadow);font-weight:600}
+.check{display:flex;align-items:center;gap:10px;min-height:44px}
+.check input{width:20px;height:20px;margin:0;accent-color:var(--accent)}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:24px 0 10px}
+.section-head h2{margin:0}
+.term-row{display:flex;gap:6px;padding:12px 4px 12px 14px;align-items:flex-start}
+.term-row .txt{flex:1;min-width:0}
+.term-row .d{color:var(--muted);margin-top:2px}
+.edit-row{display:flex;gap:6px;padding:10px 4px 10px 10px;align-items:flex-start}
+.edit-row .num{width:22px;padding-top:12px;font-size:13px;color:var(--muted);text-align:right;flex:none}
+.edit-fields{flex:1;display:grid;gap:8px;min-width:0}
+input,textarea,select{font:inherit;color:inherit;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 12px;width:100%}
+textarea{resize:vertical}
+.edit-fields textarea{resize:none;overflow:hidden;min-height:46px}
+input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:14px}
+.field{display:block;margin:14px 0}
+.field>span:first-child,.lbl{display:block;font-size:14px;color:var(--muted);margin-bottom:6px}
+.field>input[type=text]:not(:first-child),.field>.custom{margin-top:8px}
+details.help summary{cursor:pointer;font-weight:600}
+details.help ol{padding-left:22px;margin:10px 0}
+.prev{margin-top:6px;overflow:hidden}
+.prev-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:9px 12px;font-size:14px}
+.prev-row+.prev-row{border-top:1px solid var(--border)}
+/* flashcards */
+.flash-top{display:flex;align-items:center;gap:12px;margin:4px 0}
+.stage{perspective:1400px;margin:12px 0;touch-action:pan-y;user-select:none;-webkit-user-select:none;outline:none}
+.swipe{transition:transform .22s ease,opacity .22s ease}
+.flip{position:relative;height:min(56dvh,420px);transition:transform .45s ease;transform-style:preserve-3d}
+.flip.flipped{transform:rotateY(180deg)}
+.flip.instant{transition:none}
+.face{position:absolute;inset:0;display:grid;place-items:center;padding:40px 22px 24px;text-align:center;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:auto;cursor:pointer}
+.face.back{transform:rotateY(180deg)}
+.swipe[data-dir=ok] .face{box-shadow:inset 0 0 0 3px var(--ok)}
+.swipe[data-dir=bad] .face{box-shadow:inset 0 0 0 3px var(--bad)}
+.hint{position:absolute;top:12px;left:16px;font-size:13px;color:var(--muted)}
+.t-xl{font-size:32px;font-weight:600}
+.t-l{font-size:25px;font-weight:600}
+.t-m{font-size:20px}
+.t-s{font-size:16px;text-align:left}
+.flash-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tools{display:flex;justify-content:center;gap:8px;margin-top:8px}
+/* learn & test */
+.q{position:relative;padding:40px 20px 24px;margin:12px 0;min-height:140px;display:grid;align-items:center}
+.opts{display:grid;gap:10px}
+.opts.two{grid-template-columns:1fr 1fr}
+.opt{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:12px 14px;min-height:56px;border-radius:12px;border:2px solid var(--border);background:var(--surface)}
+.opt.sel{border-color:var(--accent);background:var(--accent-soft)}
+.opt.right{border-color:var(--ok);background:var(--ok-soft)}
+.opt.wrong{border-color:var(--bad);background:var(--bad-soft)}
+.kbd{display:inline-grid;place-items:center;min-width:24px;height:24px;border-radius:6px;background:var(--surface2);font-size:13px;color:var(--muted);flex:none}
+.write{display:grid;gap:10px}
+.feedback{padding:12px 14px;border-radius:12px;margin:12px 0}
+.feedback.ok{background:var(--ok-soft);color:var(--ok);font-weight:700}
+.feedback.bad{background:var(--bad-soft)}
+.feedback.warn{background:var(--warn-soft)}
+.feedback .strong{margin-top:2px}
+.done{padding:24px 20px;text-align:center}
+.done .big{font-size:44px}
+.mini{display:flex;gap:10px;align-items:center;text-align:left;font-size:15px}
+.pill{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--surface2);color:var(--muted);flex:none}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.tq{padding:16px;margin-bottom:12px;border-width:2px}
+.tq.right{border-color:var(--ok)}
+.tq.wrong{border-color:var(--bad)}
+.tq-prompt{font-size:19px;font-weight:600;margin:6px 0 12px}
+.tf-shown{padding:10px 12px;border-radius:10px;background:var(--surface2);margin-bottom:12px}
+.score{text-align:center;padding:20px;margin-bottom:16px}
+.score .big{font-size:44px;font-weight:800;color:var(--accent)}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;transition:.2s;background:var(--text);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;pointer-events:none;z-index:20;max-width:90vw}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){.flip,.swipe,.progress>i{transition:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+'use strict';
+/* ---------- storage ---------- */
+const KEY = 'cram.v1';
+const db = loadDb();
+function loadDb() {
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (d && Array.isArray(d.decks)) {
+      d.decks = d.decks.map(cleanDeck);
+      d.settings = Object.assign({ theme: 'auto' }, d.settings);
+      return d;
+    }
+  } catch (e) { /* start fresh */ }
+  return { decks: [], settings: { theme: 'auto' } };
+}
+let saveTimer = 0;
+function save() { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 300); }
+function saveNow() {
+  clearTimeout(saveTimer);
+  try { localStorage.setItem(KEY, JSON.stringify(db)); }
+  catch (e) { toast('Could not save: the storage is full'); }
+}
+addEventListener('pagehide', saveNow);
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
+
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const newCard = (term, def) => ({ id: uid(), term, def, star: false, lv: 0 });
+const deckById = id => db.decks.find(d => d.id === id);
+const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
+function cleanDeck(x) {
+  x = x && typeof x === 'object' ? x : {};
+  const o = x.opts && typeof x.opts === 'object' ? x.opts : {};
+  const t = o.test && typeof o.test === 'object' ? o.test : null;
+  return {
+    id: typeof x.id === 'string' && x.id ? x.id : uid(),
+    name: String(x.name ?? '').slice(0, 300),
+    created: +x.created || Date.now(),
+    used: +x.used || +x.created || Date.now(),
+    opts: {
+      answer: o.answer === 'term' ? 'term' : 'def', starOnly: !!o.starOnly, shuffle: !!o.shuffle,
+      test: t ? { n: +t.n || 20, w: !!t.w, m: !!t.m, tf: !!t.tf } : undefined,
+    },
+    cards: (Array.isArray(x.cards) ? x.cards : []).filter(c => c && typeof c === 'object').map(c => ({
+      id: typeof c.id === 'string' && c.id ? c.id : uid(),
+      term: String(c.term ?? ''), def: String(c.def ?? ''),
+      star: !!c.star, lv: clamp(Math.floor(+c.lv || 0), 0, 2),
+    })),
+  };
+}
+
+/* ---------- theme ---------- */
+const mq = matchMedia('(prefers-color-scheme: dark)');
+function applyTheme() {
+  const t = db.settings.theme;
+  const dark = t === 'dark' || (t === 'auto' && mq.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.querySelector('meta[name=theme-color]').content = dark ? '#0f1117' : '#f6f7fb';
+}
+mq.addEventListener('change', applyTheme);
+applyTheme();
+
+/* ---------- DOM helpers ---------- */
+function el(tag, props, ...kids) {
+  const n = document.createElement(tag);
+  if (props) for (const [k, v] of Object.entries(props)) {
+    if (v == null || v === false) continue;
+    if (k === 'class') n.className = v;
+    else if (k === 'style') n.style.cssText = v;
+    else if (k === 'value') n.value = v;
+    else if (k.startsWith('on') && typeof v === 'function') n.addEventListener(k.slice(2), v);
+    else if (typeof v !== 'string' && k in n) n[k] = v;
+    else n.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat(Infinity)) {
+    if (c == null || c === false) continue;
+    n.append(c.nodeType ? c : String(c));
+  }
+  return n;
+}
+const ICONS = {
+  back: '<path d="M15 18l-6-6 6-6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  settings: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  star: '<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3l-5.5 2.9 1-6.2L3 9.6l6.2-.9z"/>',
+  cards: '<rect x="3" y="7" width="14" height="13" rx="2"/><path d="M7 4h12a2 2 0 012 2v11"/>',
+  learn: '<path d="M20 12a8 8 0 11-2.3-5.6"/><path d="M20 4v5h-5"/><path d="M9 12l2 2 4-4"/>',
+  test: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 13l2 2 4-4"/>',
+  import: '<path d="M12 3v12M7 10l5 5 5-5M4 17v3h16v-3"/>',
+  shuffle: '<path d="M3 7h3c4 0 6 10 10 10h5M18 14l3 3-3 3M3 17h3c1.6 0 2.8-1.6 4-3.5M14 7h7M18 4l3 3-3 3"/>',
+  speaker: '<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/>',
+  undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  check: '<path d="M5 12l5 5 9-10"/>',
+};
+function icon(name) {
+  const s = document.createElement('span');
+  s.style.display = 'contents';
+  s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[name] + '</svg>';
+  return s;
+}
+function iconBtn(name, label, onclick, cls) {
+  return el('button', { type: 'button', class: 'icon' + (cls ? ' ' + cls : ''), 'aria-label': label, title: label, onclick }, icon(name));
+}
+function seg(opts, val, onch) {
+  const w = el('div', { class: 'seg', role: 'group' });
+  const draw = () => w.replaceChildren(...opts.map(([v, l]) => el('button', {
+    type: 'button', class: v === val ? 'on' : '', 'aria-pressed': String(v === val),
+    onclick: () => { if (v === val) return; val = v; draw(); onch(v); },
+  }, l)));
+  w.set = v => { val = v; draw(); };
+  draw();
+  return w;
+}
+let toastTimer = 0;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+const pickOne = a => a[Math.floor(Math.random() * a.length)];
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+function sizeClass(t) { const n = (t || '').length; return n < 20 ? 't-xl' : n < 60 ? 't-l' : n < 180 ? 't-m' : 't-s'; }
+function autoGrow(t) { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; }
+
+/* ---------- answer checking ---------- */
+function norm(s) {
+  return String(s).normalize('NFC').toLowerCase()
+    .replace(/[‘’]/g, "'").replace(/[.,!?;:"'()[\]{}¿¡]/g, '')
+    .replace(/\s+/g, ' ').trim();
+}
+const bare = s => norm(s).normalize('NFD').replace(/[̀-ͯ]/g, '');
+function lev(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 3;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+/** 'right', 'close' (accent or small typo, counted as right) or 'wrong'. */
+function grade(input, answer) {
+  const a = norm(input);
+  if (!a) return 'wrong';
+  const alts = [answer, answer.replace(/\([^)]*\)/g, ''), ...answer.split(/[/;\n]/)].map(norm).filter(Boolean);
+  if (alts.includes(a)) return 'right';
+  for (const x of alts) {
+    if (bare(x) === bare(a)) return 'close';
+    const tol = x.length >= 10 ? 2 : x.length >= 5 ? 1 : 0;
+    if (tol && lev(a, x) <= tol) return 'close';
+  }
+  return 'wrong';
+}
+
+/* ---------- study helpers ---------- */
+function studyCards(d) {
+  let cs = d.cards.filter(c => c.term.trim() || c.def.trim());
+  if (d.opts.starOnly) { const s = cs.filter(c => c.star); if (s.length) cs = s; }
+  return cs;
+}
+function sides(d, c) {
+  return d.opts.answer === 'term'
+    ? { q: c.def, a: c.term, ql: 'Definition', al: 'Term' }
+    : { q: c.term, a: c.def, ql: 'Term', al: 'Definition' };
+}
+function mcOptions(d, c) {
+  const a = sides(d, c).a;
+  const seen = new Set([norm(a)]);
+  const others = [];
+  for (const x of shuffle(d.cards.slice())) {
+    if (x === c) continue;
+    const t = sides(d, x).a, k = norm(t);
+    if (!k || seen.has(k)) continue;
+    seen.add(k); others.push(t);
+    if (others.length === 3) break;
+  }
+  return shuffle([a, ...others]);
+}
+function learnedPct(d) {
+  const n = d.cards.length;
+  return n ? Math.round(d.cards.reduce((s, c) => s + c.lv, 0) / (2 * n) * 100) : 0;
+}
+function speak(text) {
+  if (!('speechSynthesis' in window)) return toast('Reading aloud is not available here');
+  speechSynthesis.cancel();
+  speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+}
+
+/* ---------- navigation ---------- */
+const $app = document.getElementById('app');
+let cleanups = [], keyFn = null, gen = 0;
+function onCleanup(f) { cleanups.push(f); }
+function runCleanup() {
+  gen++; keyFn = null;
+  const fs = cleanups; cleanups = [];
+  fs.forEach(f => f());
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+}
+function setKeys(fn) { keyFn = fn; }
+function setKeysSoon(fn) { const g = gen; setTimeout(() => { if (g === gen) keyFn = fn; }, 0); }
+document.addEventListener('keydown', e => {
+  if (!keyFn || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.matches && e.target.matches('input,textarea') && e.key !== 'Enter') return;
+  keyFn(e);
+});
+function go(hash, replace) {
+  const d = (history.state && history.state.d) || 0;
+  if (replace) history.replaceState({ d }, '', '#' + hash);
+  else history.pushState({ d: d + 1 }, '', '#' + hash);
+  route();
+}
+function back(fallback) {
+  if (history.state && history.state.d > 0) history.back();
+  else go(fallback, true);
+}
+addEventListener('popstate', route);
+function screen(title, backTo, actions, ...body) {
+  document.title = title === 'Cram' ? 'Cram' : title + ' · Cram';
+  $app.replaceChildren(
+    el('header', { class: 'bar' }, backTo != null ? iconBtn('back', 'Back', () => back(backTo)) : null, el('h1', null, title), actions || []),
+    el('main', null, ...body));
+}
+function route() {
+  runCleanup();
+  const [p = '', a, b] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
+  scrollTo(0, 0);
+  const d = a && deckById(a);
+  if (p === 'deck' && d) return viewDeck(d);
+  if (p === 'edit' && d) return viewEdit(d, b === 'new');
+  if (p === 'study' && d && b === 'cards') return viewFlash(d);
+  if (p === 'study' && d && b === 'learn') return viewLearn(d);
+  if (p === 'study' && d && b === 'test') return viewTest(d);
+  if (p === 'import') return viewImport(d || null);
+  if (p === 'settings') return viewSettings();
+  viewHome();
+}
+
+/* ---------- home ---------- */
+function viewHome() {
+  const actions = [iconBtn('import', 'Import', () => go('/import')), iconBtn('settings', 'Settings', () => go('/settings'))];
+  if (!db.decks.length) {
+    screen('Cram', null, actions, el('div', { class: 'empty' },
+      el('img', { src: 'icon-192.png', alt: '' }),
+      el('h2', null, 'No sets yet'),
+      el('p', { class: 'muted' }, 'Paste a set exported from Quizlet, or make your own.'),
+      el('div', { class: 'stack' },
+        el('button', { class: 'btn primary block', onclick: () => go('/import') }, icon('import'), 'Import from Quizlet'),
+        el('button', { class: 'btn block', onclick: newDeck }, icon('plus'), 'Create a set'))));
+    return;
+  }
+  const decks = [...db.decks].sort((x, y) => y.used - x.used);
+  const list = el('div', { class: 'list' });
+  const search = el('input', { type: 'search', placeholder: 'Search sets', 'aria-label': 'Search sets', oninput: fill });
+  function fill() {
+    const q = search.value.trim().toLowerCase();
+    list.replaceChildren(...decks.filter(d => !q || d.name.toLowerCase().includes(q)).map(deckTile));
+  }
+  fill();
+  screen('Cram', null, actions,
+    decks.length > 4 ? el('div', { class: 'mb' }, search) : null,
+    list,
+    el('div', { class: 'fab' }, el('button', { class: 'btn primary', onclick: newDeck }, icon('plus'), 'New set')));
+}
+function deckTile(d) {
+  const p = learnedPct(d);
+  return el('button', { class: 'card deck', onclick: () => go('/deck/' + d.id) },
+    el('b', null, d.name || 'Untitled set'),
+    el('span', { class: 'muted small' }, `${plural(d.cards.length, 'card')} · ${p}% learned`),
+    el('div', { class: 'progress' }, el('i', { style: `width:${p}%` })));
+}
+function newDeck() {
+  const d = cleanDeck({ name: '', cards: [newCard('', ''), newCard('', '')] });
+  db.decks.push(d);
+  save();
+  go('/edit/' + d.id + '/new');
+}
+
+/* ---------- set page ---------- */
+function viewDeck(d) {
+  const o = d.opts, n = d.cards.length, p = learnedPct(d);
+  const starLabel = el('span');
+  const updStar = () => { starLabel.textContent = `Study starred cards only (${d.cards.filter(c => c.star).length})`; };
+  updStar();
+  const mode = (ic, label, m) => el('button', { class: 'card mode', disabled: !n, onclick: () => go(`/study/${d.id}/${m}`) }, icon(ic), label);
+  screen(d.name || 'Untitled set', '/', [
+    iconBtn('edit', 'Edit set', () => go('/edit/' + d.id)),
+    iconBtn('trash', 'Delete set', () => {
+      if (!confirm(`Delete "${d.name || 'Untitled set'}"? This can't be undone.`)) return;
+      db.decks = db.decks.filter(x => x !== d);
+      saveNow();
+      toast('Set deleted');
+      back('/');
+    }),
+  ],
+    el('p', { class: 'muted', style: 'margin:4px 0 8px' }, `${plural(n, 'card')} · ${p}% learned`),
+    el('div', { class: 'progress' }, el('i', { style: `width:${p}%` })),
+    el('div', { class: 'modes' }, mode('cards', 'Flashcards', 'cards'), mode('learn', 'Learn', 'learn'), mode('test', 'Test', 'test')),
+    el('div', { class: 'opts-row' }, el('span', { class: 'muted small' }, 'Answer with'),
+      seg([['def', 'Definition'], ['term', 'Term']], o.answer, v => { o.answer = v; save(); })),
+    el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: o.starOnly, onchange: e => { o.starOnly = e.target.checked; save(); } }), starLabel),
+    el('div', { class: 'section-head' }, el('h2', null, 'Cards'),
+      el('button', { class: 'btn slim', onclick: () => go('/import/' + d.id) }, icon('import'), 'Add from text')),
+    n ? el('div', { class: 'list' }, d.cards.map(c => {
+      const sb = iconBtn('star', 'Star', () => { c.star = !c.star; sb.classList.toggle('on', c.star); save(); updStar(); }, 'star' + (c.star ? ' on' : ''));
+      return el('div', { class: 'card term-row' },
+        el('div', { class: 'txt' }, el('div', { class: 'pre strong' }, c.term || '—'), el('div', { class: 'pre d' }, c.def || '—')), sb);
+    })) : el('p', { class: 'muted' }, 'No cards yet.'),
+    el('div', { class: 'row mt' },
+      el('button', { class: 'btn', onclick: () => go('/edit/' + d.id) }, icon('edit'), 'Edit cards'),
+      p ? el('button', { class: 'btn', onclick: () => {
+        if (!confirm('Reset your learning progress for this set?')) return;
+        d.cards.forEach(c => { c.lv = 0; }); save(); route();
+      } }, 'Reset progress') : null));
+}
+
+/* ---------- editor ---------- */
+function viewEdit(d, isNew) {
+  const touch = () => save();
+  const title = el('input', { type: 'text', value: d.name, placeholder: 'e.g. Biology, chapter 4', oninput: e => { d.name = e.target.value; touch(); } });
+  const rows = el('div', { class: 'list' });
+  const renumber = () => [...rows.children].forEach((r, i) => { r.firstChild.textContent = i + 1; });
+  function row(c) {
+    const ta = (field, ph) => {
+      const t = el('textarea', { rows: 1, placeholder: ph, 'aria-label': ph, value: c[field], oninput: () => { c[field] = t.value; autoGrow(t); touch(); } });
+      requestAnimationFrame(() => autoGrow(t));
+      return t;
+    };
+    const r = el('div', { class: 'card edit-row' }, el('span', { class: 'num' }),
+      el('div', { class: 'edit-fields' }, ta('term', 'Term'), ta('def', 'Definition')),
+      iconBtn('trash', 'Delete card', () => { d.cards = d.cards.filter(x => x !== c); r.remove(); renumber(); touch(); }));
+    return r;
+  }
+  rows.append(...d.cards.map(row));
+  renumber();
+  const add = () => {
+    const c = newCard('', '');
+    d.cards.push(c);
+    const r = row(c);
+    rows.append(r); renumber(); touch();
+    r.querySelector('textarea').focus();
+  };
+  onCleanup(() => {
+    d.cards = d.cards.filter(c => c.term.trim() || c.def.trim());
+    if (!d.name.trim() && !d.cards.length) db.decks = db.decks.filter(x => x !== d);
+    else if (!d.name.trim()) d.name = 'Untitled set';
+    saveNow();
+  });
+  const done = () => isNew ? go('/deck/' + d.id, true) : back('/deck/' + d.id);
+  screen(isNew ? 'New set' : 'Edit set', isNew ? '/' : '/deck/' + d.id,
+    [el('button', { class: 'btn primary slim', onclick: done }, 'Done')],
+    el('label', { class: 'field' }, el('span', null, 'Title'), title),
+    el('div', { class: 'section-head' }, el('h2', null, 'Cards'),
+      el('button', { class: 'btn slim', onclick: () => go('/import/' + d.id) }, icon('import'), 'Paste many')),
+    rows,
+    el('button', { class: 'btn block mt', onclick: add }, icon('plus'), 'Add card'));
+  if (isNew) title.focus();
+}
+
+/* ---------- import ---------- */
+let pendingShare = null;
+function unesc(s) { return s.replace(/\\n/g, '\n').replace(/\\t/g, '\t'); }
+function parseCards(text, termSep, rowSep, swap) {
+  const rows = rowSep === '\n' ? text.split(/\r?\n/) : text.replace(/\r\n/g, '\n').split(rowSep);
+  const cards = [];
+  let skipped = 0;
+  for (const r0 of rows) {
+    const r = r0.replace(/^[\r\n ]+|[\r\n ]+$/g, '');
+    if (!r) continue;
+    const k = r.indexOf(termSep);
+    if (k < 0) { skipped++; continue; }
+    let t = r.slice(0, k).trim(), x = r.slice(k + termSep.length).trim();
+    if (swap) [t, x] = [x, t];
+    if (t || x) cards.push([t, x]);
+  }
+  return { cards, skipped };
+}
+function viewImport(target) {
+  const shared = pendingShare; pendingShare = null;
+  const st = { term: 'tab', row: 'nl', termC: '', rowC: '', swap: false, manual: false };
+  let parsed = { cards: [], skipped: 0 };
+  const title = target ? null : el('input', { type: 'text', placeholder: 'e.g. Spanish, unit 3', value: (shared && shared.title) || '' });
+  const ta = el('textarea', {
+    rows: 8, class: 'mono', 'aria-label': 'Cards to import', value: (shared && shared.text) || '',
+    placeholder: 'Paste here: one card per line, a tab between term and definition.',
+    oninput: () => { if (!st.manual) detect(); refresh(); },
+  });
+  const fileIn = el('input', { type: 'file', accept: '.txt,.csv,.tsv,text/plain,text/csv', hidden: true, onchange: async e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    ta.value = await f.text();
+    if (title && !title.value) title.value = f.name.replace(/\.[^.]+$/, '');
+    fileIn.value = '';
+    if (!st.manual) detect();
+    refresh();
+  } });
+  const termCustom = el('input', { type: 'text', class: 'custom', placeholder: 'Your separator, e.g. ::', oninput: e => { st.termC = e.target.value; refresh(); } });
+  const rowCustom = el('input', { type: 'text', class: 'custom', placeholder: 'Your separator, e.g. ###  (\\n means a new line)', oninput: e => { st.rowC = e.target.value; refresh(); } });
+  const termSeg = seg([['tab', 'Tab'], ['comma', 'Comma'], ['dash', 'Dash'], ['custom', 'Custom']], st.term, v => { st.term = v; st.manual = true; refresh(); });
+  const rowSeg = seg([['nl', 'New line'], ['semi', 'Semicolon'], ['custom', 'Custom']], st.row, v => { st.row = v; st.manual = true; refresh(); });
+  const preview = el('div');
+  const btn = el('button', { class: 'btn primary block', onclick: doImport }, 'Import');
+
+  function detect() {
+    const t = ta.value;
+    let term = 'tab';
+    if (!t.includes('\t')) term = / [-–] /.test(t) ? 'dash' : t.includes(',') ? 'comma' : 'tab';
+    const row = !t.trim().includes('\n') && t.includes(';') && term !== 'custom' ? 'semi' : 'nl';
+    st.term = term; st.row = row;
+    termSeg.set(term); rowSeg.set(row);
+  }
+  function refresh() {
+    termCustom.hidden = st.term !== 'custom';
+    rowCustom.hidden = st.row !== 'custom';
+    const ts = { tab: '\t', comma: ',', dash: ' - ', custom: unesc(st.termC) }[st.term];
+    const rs = { nl: '\n', semi: ';', custom: unesc(st.rowC) }[st.row];
+    const text = st.term === 'dash' ? ta.value.replace(/ – /g, ' - ') : ta.value;
+    parsed = ts && rs ? parseCards(text, ts, rs, st.swap) : { cards: [], skipped: 0 };
+    const n = parsed.cards.length;
+    btn.disabled = !n;
+    btn.textContent = n ? `Import ${plural(n, 'card')}` : 'Import';
+    if (!n) {
+      preview.replaceChildren(ta.value.trim() ? el('p', { class: 'muted small' }, 'No cards found yet. Check the separators above.') : '');
+      return;
+    }
+    preview.replaceChildren(
+      el('div', { class: 'muted small' }, `Preview: ${plural(n, 'card')}` + (parsed.skipped ? `, ${plural(parsed.skipped, 'line')} skipped (no separator found)` : '')),
+      el('div', { class: 'card prev' },
+        parsed.cards.slice(0, 5).map(([a, b]) => el('div', { class: 'prev-row' }, el('div', { class: 'pre strong' }, a || '—'), el('div', { class: 'pre' }, b || '—'))),
+        n > 5 ? el('div', { class: 'prev-row muted' }, `…and ${n - 5} more`) : null));
+  }
+  function doImport() {
+    if (!parsed.cards.length) return;
+    let d = target;
+    if (!d) { d = cleanDeck({ name: title.value.trim() || 'Imported set' }); db.decks.push(d); }
+    d.cards.push(...parsed.cards.map(([t, x]) => newCard(t, x)));
+    d.used = Date.now();
+    saveNow();
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    toast(`Imported ${plural(parsed.cards.length, 'card')}`);
+    go('/deck/' + d.id, true);
+  }
+
+  screen(target ? 'Add cards' : 'Import', target ? '/deck/' + target.id : '/', null,
+    el('details', { class: 'card pad help', open: !target && !db.decks.length },
+      el('summary', null, 'How to copy a set from Quizlet'),
+      el('ol', null,
+        el('li', null, 'Open the set on the Quizlet website.'),
+        el('li', null, 'Open the ⋯ menu next to the set and choose Export.'),
+        el('li', null, 'Leave "Tab" between term and definition and "New line" between rows.'),
+        el('li', null, 'Press "Copy text", then paste it below.')),
+      el('p', { class: 'muted small', style: 'margin:0' }, 'If your definitions have line breaks in them, choose a custom separator between rows in Quizlet (for example ###) and pick the same one here.')),
+    target ? el('p', { class: 'muted' }, `Adding to "${target.name || 'Untitled set'}"`) : el('label', { class: 'field' }, el('span', null, 'Set title'), title),
+    el('label', { class: 'field' }, el('span', null, 'Cards'), ta),
+    el('button', { class: 'btn slim', onclick: () => fileIn.click() }, 'Open a text file…'), fileIn,
+    el('div', { class: 'field' }, el('span', { class: 'lbl' }, 'Between term and definition'), termSeg, termCustom),
+    el('div', { class: 'field' }, el('span', { class: 'lbl' }, 'Between cards'), rowSeg, rowCustom),
+    el('label', { class: 'check' }, el('input', { type: 'checkbox', onchange: e => { st.swap = e.target.checked; refresh(); } }), 'Swap terms and definitions'),
+    preview,
+    el('div', { class: 'mt' }, btn));
+  if (ta.value) detect();
+  refresh();
+}
+
+/* ---------- settings ---------- */
+function viewSettings() {
+  const total = db.decks.reduce((s, d) => s + d.cards.length, 0);
+  const fileIn = el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async e => {
+    const f = e.target.files[0];
+    fileIn.value = '';
+    if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      const decks = Array.isArray(data) ? data : data && data.decks;
+      if (!Array.isArray(decks)) throw new Error('no sets');
+      let added = 0, replaced = 0;
+      for (const x of decks.map(cleanDeck)) {
+        const k = db.decks.findIndex(d => d.id === x.id);
+        if (k >= 0) { db.decks[k] = x; replaced++; } else { db.decks.push(x); added++; }
+      }
+      saveNow();
+      toast(`Restored: ${added} new, ${replaced} updated`);
+      route();
+    } catch (err) { toast('That file is not a Cram backup'); }
+  } });
+  const exportBackup = () => {
+    const blob = new Blob([JSON.stringify({ app: 'cram', version: 1, exported: new Date().toISOString(), decks: db.decks }, null, 1)], { type: 'application/json' });
+    const a = el('a', { href: URL.createObjectURL(blob), download: `cram-backup-${new Date().toISOString().slice(0, 10)}.json` });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
+  screen('Settings', '/', null,
+    el('section', { class: 'card pad' }, el('h2', null, 'Theme'),
+      seg([['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], db.settings.theme, v => { db.settings.theme = v; save(); applyTheme(); })),
+    el('section', { class: 'card pad' }, el('h2', null, 'Backup'),
+      el('p', { class: 'muted small' }, 'Your sets live only on this device. Save a backup file now and then, or use one to move your sets to another phone.'),
+      el('div', { class: 'row' },
+        el('button', { class: 'btn', onclick: exportBackup, disabled: !db.decks.length }, 'Save backup'),
+        el('button', { class: 'btn', onclick: () => fileIn.click() }, 'Restore backup')), fileIn),
+    el('section', { class: 'card pad' }, el('h2', null, 'About'),
+      el('p', { class: 'muted small', style: 'margin:0' }, `Cram: ${plural(db.decks.length, 'set')}, ${plural(total, 'card')}. No account, no ads, no tracking, and it works offline.`)));
+}
+
+/* ---------- study: flashcards ---------- */
+function emptyStudy(d, title) {
+  screen(title, '/deck/' + d.id, null, el('div', { class: 'empty' },
+    el('p', null, 'There are no cards to study in this set yet.'),
+    el('button', { class: 'btn primary', onclick: () => go('/edit/' + d.id, true) }, 'Add cards')));
+}
+function viewFlash(d, subset) {
+  runCleanup();
+  const o = d.opts;
+  const order = subset ? subset.slice() : studyCards(d);
+  if (!order.length) return emptyStudy(d, 'Flashcards');
+  if (o.shuffle) shuffle(order);
+  d.used = Date.now(); save();
+  let i = 0, flipped = false, busy = false;
+  const know = [], still = [], hist = [];
+  const counter = el('span', { class: 'muted small' });
+  const bar = el('i');
+  const front = el('div', { class: 'face card' }), backFace = el('div', { class: 'face back card' });
+  const flip = el('div', { class: 'flip' }, front, backFace);
+  const swipe = el('div', { class: 'swipe' }, flip);
+  const stage = el('div', { class: 'stage', tabindex: 0, 'aria-label': 'Card. Tap to flip.' }, swipe);
+  const starBtn = iconBtn('star', 'Star this card', () => { const c = order[i]; if (!c) return; c.star = !c.star; starBtn.classList.toggle('on', c.star); save(); }, 'star');
+  const area = el('div', null,
+    el('div', { class: 'flash-top' }, el('div', { class: 'progress grow' }, bar), counter),
+    stage,
+    el('div', { class: 'flash-btns' },
+      el('button', { class: 'btn bad', onclick: () => mark(false) }, icon('x'), 'Still learning'),
+      el('button', { class: 'btn good', onclick: () => mark(true) }, icon('check'), 'Know it')),
+    el('div', { class: 'tools' },
+      iconBtn('undo', 'Undo', undo),
+      iconBtn('shuffle', o.shuffle ? 'Shuffle is on' : 'Shuffle', () => { o.shuffle = !o.shuffle; save(); toast(o.shuffle ? 'Shuffled' : 'Shuffle off'); viewFlash(d, subset); }, o.shuffle ? 'toggled' : ''),
+      iconBtn('speaker', 'Read aloud', () => { const c = order[i]; if (c) { const s = sides(d, c); speak(flipped ? s.a : s.q); } }),
+      starBtn),
+    el('p', { class: 'muted small center' }, 'Tap the card to flip it. Swipe right if you know it, left if not.'));
+  screen(subset ? 'Flashcards: review' : 'Flashcards', '/deck/' + d.id, null, area);
+
+  const face = (f, label, text) => f.replaceChildren(el('span', { class: 'hint' }, label), el('div', { class: 'pre ' + sizeClass(text) }, text || '—'));
+  function show() {
+    if (i >= order.length) return finish();
+    const c = order[i], s = sides(d, c);
+    flipped = false;
+    flip.classList.add('instant'); flip.classList.remove('flipped');
+    void flip.offsetWidth;
+    flip.classList.remove('instant');
+    face(front, s.ql, s.q); face(backFace, s.al, s.a);
+    counter.textContent = `${i + 1} / ${order.length}`;
+    bar.style.width = (i / order.length * 100) + '%';
+    starBtn.classList.toggle('on', c.star);
+  }
+  const toggle = () => { flipped = !flipped; flip.classList.toggle('flipped', flipped); };
+  function mark(ok) {
+    if (busy || i >= order.length) return;
+    busy = true;
+    (ok ? know : still).push(order[i]); hist.push(ok);
+    const dir = ok ? 1 : -1;
+    swipe.style.transform = `translateX(${dir * 120}%) rotate(${dir * 12}deg)`;
+    swipe.style.opacity = '0';
+    const g = gen;
+    setTimeout(() => {
+      if (g !== gen) return;
+      swipe.style.transition = 'none'; swipe.style.transform = ''; swipe.style.opacity = ''; swipe.dataset.dir = '';
+      void swipe.offsetWidth;
+      swipe.style.transition = '';
+      busy = false; i++; show();
+    }, 220);
+  }
+  function undo() {
+    if (busy || !hist.length) return;
+    (hist.pop() ? know : still).pop();
+    i--; show();
+  }
+  function finish() {
+    bar.style.width = '100%';
+    const again = still.slice();
+    area.replaceChildren(el('div', { class: 'card done' },
+      el('div', { class: 'big' }, again.length ? '💪' : '🎉'),
+      el('h2', null, again.length ? 'Round done, keep going!' : 'You know them all!'),
+      el('p', { class: 'muted' }, `Know: ${know.length} · Still learning: ${again.length}`),
+      el('div', { class: 'stack' },
+        again.length ? el('button', { class: 'btn primary block', onclick: () => viewFlash(d, again) }, `Review the ${plural(again.length, 'card')} you missed`) : null,
+        el('button', { class: 'btn block' + (again.length ? '' : ' primary'), onclick: () => viewFlash(d) }, 'Start over'),
+        el('button', { class: 'btn block', onclick: () => go(`/study/${d.id}/learn`, true) }, 'Practise in Learn'),
+        el('button', { class: 'btn block', onclick: () => back('/deck/' + d.id) }, 'Back to the set'))));
+    setKeys(null);
+  }
+
+  // tap to flip, swipe to sort
+  let sx = null, dx = 0, pid = null, moved = false;
+  stage.addEventListener('pointerdown', e => { if (busy) return; sx = e.clientX; dx = 0; moved = false; pid = e.pointerId; swipe.style.transition = 'none'; });
+  stage.addEventListener('pointermove', e => {
+    if (sx == null || e.pointerId !== pid) return;
+    dx = e.clientX - sx;
+    if (!moved && Math.abs(dx) > 10) { moved = true; try { stage.setPointerCapture(pid); } catch (err) { /* ignore */ } }
+    if (moved) {
+      swipe.style.transform = `translateX(${dx}px) rotate(${dx / 25}deg)`;
+      swipe.dataset.dir = dx > 50 ? 'ok' : dx < -50 ? 'bad' : '';
+    }
+  });
+  const reset = () => { sx = null; swipe.style.transition = ''; swipe.style.transform = ''; swipe.dataset.dir = ''; };
+  stage.addEventListener('pointerup', e => {
+    if (sx == null || e.pointerId !== pid) return;
+    sx = null; swipe.style.transition = '';
+    if (moved && Math.abs(dx) > 90) mark(dx > 0);
+    else { reset(); if (!moved) toggle(); }
+  });
+  stage.addEventListener('pointercancel', reset);
+  setKeys(e => {
+    if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); toggle(); }
+    else if (e.key === 'ArrowRight') mark(true);
+    else if (e.key === 'ArrowLeft') mark(false);
+    else if (e.key === 'Backspace' || e.key === 'z') undo();
+  });
+  show();
+}
+
+/* ---------- study: learn ---------- */
+function viewLearn(d) {
+  runCleanup();
+  const pool = studyCards(d);
+  if (!pool.length) return emptyStudy(d, 'Learn');
+  d.used = Date.now(); save();
+  const g = gen;
+  const later = (f, ms) => setTimeout(() => { if (g === gen) f(); }, ms);
+  let round = 0, queue = [], active = [];
+  const bar = el('i'), stat = el('span', { class: 'muted small' });
+  const area = el('div');
+  screen('Learn', '/deck/' + d.id, null, el('div', { class: 'flash-top' }, el('div', { class: 'progress grow' }, bar), stat), area);
+
+  function updateBar() {
+    bar.style.width = (pool.reduce((s, c) => s + c.lv, 0) / (2 * pool.length) * 100) + '%';
+    stat.textContent = `${pool.filter(c => c.lv >= 2).length} / ${pool.length} mastered`;
+  }
+  function startRound() {
+    const pending = shuffle(pool.filter(c => c.lv < 2)).sort((a, b) => b.lv - a.lv);
+    if (!pending.length) return allDone();
+    active = pending.slice(0, 7); queue = active.slice(); round++;
+    next();
+  }
+  function next() {
+    if (g !== gen) return;
+    updateBar(); setKeys(null); scrollTo(0, 0);
+    if (!queue.length) return roundDone();
+    ask(queue.shift());
+  }
+  function ask(c) {
+    const s = sides(d, c), before = c.lv;
+    const fb = el('div');
+    const qc = el('div', { class: 'card q' }, el('span', { class: 'hint' }, s.ql), el('div', { class: 'pre ' + sizeClass(s.q) }, s.q || '—'));
+    const opts = before === 0 ? mcOptions(d, c) : [];
+    let answered = false;
+    if (opts.length >= 2) {
+      const pick = k => {
+        if (answered) return;
+        answered = true;
+        btns.forEach((b, j) => {
+          b.disabled = true;
+          if (norm(opts[j]) === norm(s.a)) b.classList.add('right');
+          else if (j === k) b.classList.add('wrong');
+        });
+        feedback(c, s, fb, { ok: norm(opts[k]) === norm(s.a), before });
+      };
+      const btns = opts.map((t, k) => el('button', { class: 'opt', onclick: () => pick(k) }, el('span', { class: 'kbd' }, String(k + 1)), el('span', { class: 'pre' }, t || '—')));
+      area.replaceChildren(qc, el('p', { class: 'muted small' }, `Choose the matching ${s.al.toLowerCase()}`), el('div', { class: 'opts' }, btns), fb);
+      setKeys(e => { const n = +e.key; if (n >= 1 && n <= btns.length) { e.preventDefault(); pick(n - 1); } });
+    } else {
+      const inp = el('input', { type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, enterkeyhint: 'done', 'aria-label': 'Your answer', placeholder: `Type the ${s.al.toLowerCase()}` });
+      const dk = el('button', { type: 'button', class: 'btn', onclick: () => check(true) }, "Don't know");
+      const sub = el('button', { type: 'submit', class: 'btn primary' }, 'Answer');
+      const check = skip => {
+        if (answered) return;
+        const v = inp.value;
+        if (!skip && !v.trim()) { inp.focus(); return; }
+        answered = true;
+        inp.disabled = dk.disabled = sub.disabled = true;
+        const r = skip ? 'wrong' : grade(v, s.a);
+        feedback(c, s, fb, { ok: r !== 'wrong', close: r === 'close', typed: skip ? null : v, written: true, before });
+      };
+      area.replaceChildren(qc, el('form', { class: 'write', onsubmit: e => { e.preventDefault(); check(false); } }, inp, el('div', { class: 'row' }, dk, sub)), fb);
+      inp.focus();
+    }
+  }
+  function feedback(c, s, fb, x) {
+    const enterTo = f => setKeysSoon(e => { if (e.key === 'Enter') { e.preventDefault(); f(); } });
+    if (x.ok) {
+      c.lv = Math.min(2, x.before + 1); save(); updateBar();
+      if (x.close) {
+        fb.replaceChildren(el('div', { class: 'feedback warn' }, el('b', null, 'Almost! Counted as correct.'), el('div', { class: 'small muted' }, 'The exact answer is'), el('div', { class: 'pre strong' }, s.a)),
+          el('button', { class: 'btn primary block', onclick: next }, 'Continue'));
+        enterTo(next);
+      } else {
+        fb.replaceChildren(el('div', { class: 'feedback ok' }, pickOne(['Nice!', 'Correct!', 'Great job!', 'You got it!', 'Spot on!'])));
+        later(next, 850);
+      }
+      return;
+    }
+    c.lv = 0; save(); queue.push(c); updateBar();
+    const right = () => { const k = queue.lastIndexOf(c); if (k >= 0) queue.splice(k, 1); c.lv = Math.min(2, x.before + 1); save(); next(); };
+    fb.replaceChildren(
+      el('div', { class: 'feedback bad' },
+        el('b', null, x.written && x.typed == null ? 'Here is the answer:' : 'Not quite.'),
+        x.typed != null ? el('div', { class: 'small muted' }, 'You wrote: ', el('span', { class: 'pre' }, x.typed)) : null,
+        x.typed != null || !x.written ? el('div', { class: 'small muted', style: 'margin-top:6px' }, 'Correct answer:') : null,
+        el('div', { class: 'pre strong' }, s.a || '—')),
+      el('div', { class: 'row' },
+        x.typed ? el('button', { class: 'btn', onclick: right }, 'I was right') : null,
+        el('button', { class: 'btn primary', onclick: next }, 'Continue')));
+    enterTo(next);
+  }
+  function roundDone() {
+    const m = pool.filter(c => c.lv >= 2).length;
+    if (m === pool.length) return allDone();
+    area.replaceChildren(el('div', { class: 'card done' },
+      el('h2', null, `Round ${round} done`),
+      el('p', { class: 'muted' }, `${m} of ${pool.length} mastered. Keep going!`),
+      el('div', { class: 'list', style: 'margin:16px 0' }, active.map(c => el('div', { class: 'mini' },
+        el('span', { class: 'pill' + (c.lv >= 2 ? ' ok' : '') }, c.lv >= 2 ? 'Mastered' : 'Learning'),
+        el('span', { class: 'pre' }, sides(d, c).q)))),
+      el('button', { class: 'btn primary block', onclick: startRound }, 'Continue')));
+    setKeysSoon(e => { if (e.key === 'Enter') { e.preventDefault(); startRound(); } });
+  }
+  function allDone() {
+    updateBar();
+    area.replaceChildren(el('div', { class: 'card done' },
+      el('div', { class: 'big' }, '🎉'),
+      el('h2', null, `You have learned all ${plural(pool.length, 'card')}`),
+      el('div', { class: 'stack mt' },
+        el('button', { class: 'btn primary block', onclick: () => go(`/study/${d.id}/test`, true) }, 'Take a test'),
+        el('button', { class: 'btn block', onclick: () => { pool.forEach(c => { c.lv = 0; }); save(); viewLearn(d); } }, 'Learn again from the start'),
+        el('button', { class: 'btn block', onclick: () => back('/deck/' + d.id) }, 'Back to the set'))));
+  }
+  startRound();
+}
+
+/* ---------- study: test ---------- */
+function viewTest(d) {
+  runCleanup();
+  const pool = studyCards(d);
+  if (!pool.length) return emptyStudy(d, 'Test');
+  const t = d.opts.test || (d.opts.test = { n: 20, w: true, m: true, tf: true });
+  const num = el('input', { type: 'number', inputmode: 'numeric', min: 1, max: pool.length, value: String(clamp(t.n, 1, pool.length)) });
+  const chk = (k, label) => el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: t[k], onchange: e => { t[k] = e.target.checked; save(); } }), label);
+  screen('Test', '/deck/' + d.id, null, el('div', { class: 'card pad' },
+    el('h2', null, 'Set up your test'),
+    el('label', { class: 'field' }, el('span', null, `Number of questions (up to ${pool.length})`), num),
+    el('span', { class: 'lbl' }, 'Question types'),
+    chk('tf', 'True or false'), chk('m', 'Multiple choice'), chk('w', 'Written'),
+    el('button', { class: 'btn primary block mt', onclick: () => {
+      t.n = clamp(parseInt(num.value, 10) || 1, 1, pool.length);
+      if (!t.w && !t.m && !t.tf) t.w = true;
+      save();
+      runTest(d, pool, t);
+    } }, 'Start test')));
+}
+function runTest(d, pool, t) {
+  runCleanup();
+  d.used = Date.now(); save();
+  const types = [t.tf && 'tf', t.m && 'm', t.w && 'w'].filter(Boolean);
+  const qs = shuffle(pool.slice()).slice(0, t.n).map((c, i) => {
+    const s = sides(d, c), opts = mcOptions(d, c);
+    let type = types[i % types.length];
+    if (type !== 'w' && opts.length < 2) type = 'w';
+    const q = { c, s, type, ans: null };
+    if (type === 'm') q.opts = opts;
+    if (type === 'tf') { q.truth = Math.random() < 0.5; q.shown = q.truth ? s.a : opts.find(x => norm(x) !== norm(s.a)); }
+    return q;
+  });
+  const rank = { tf: 0, m: 1, w: 2 };
+  qs.sort((a, b) => rank[a.type] - rank[b.type]);
+  const top = el('div');
+  const submit = el('button', { class: 'btn primary block', onclick: finish }, 'Submit test');
+  const label = { tf: 'True or false', m: 'Multiple choice', w: 'Written' };
+  screen('Test', '/deck/' + d.id, null, top, qs.map((q, i) => {
+    const parts = [el('div', { class: 'muted small' }, `${i + 1} / ${qs.length} · ${label[q.type]}`), el('div', { class: 'tq-prompt pre' }, q.s.q || '—')];
+    if (q.type === 'w') {
+      q.inp = el('input', { type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, placeholder: `Type the ${q.s.al.toLowerCase()}`, oninput: e => { q.ans = e.target.value; } });
+      parts.push(q.inp);
+    } else {
+      if (q.type === 'tf') parts.push(el('div', { class: 'tf-shown pre' }, q.shown));
+      const choices = q.type === 'm' ? q.opts.map(o => [o, o]) : [[true, 'True'], [false, 'False']];
+      q.btns = choices.map(([v, l]) => {
+        const b = el('button', { class: 'opt', onclick: () => { if (q.locked) return; q.ans = v; q.btns.forEach(x => x.classList.toggle('sel', x === b)); } }, el('span', { class: 'pre' }, l || '—'));
+        b.val = v;
+        return b;
+      });
+      parts.push(el('div', { class: q.type === 'tf' ? 'opts two' : 'opts' }, q.btns));
+    }
+    q.fb = el('div');
+    q.box = el('div', { class: 'card tq' }, parts, q.fb);
+    return q.box;
+  }), submit);
+
+  function finish() {
+    const empty = qs.filter(q => q.ans == null || (q.type === 'w' && !q.ans.trim())).length;
+    if (empty && !confirm(`${plural(empty, 'question')} not answered. Submit anyway?`)) return;
+    let score = 0;
+    for (const q of qs) {
+      const isRight = v => q.type === 'tf' ? v === q.truth : norm(v) === norm(q.s.a);
+      const r = q.type === 'w' ? (q.ans ? grade(q.ans, q.s.a) : 'wrong') : (q.ans != null && isRight(q.ans) ? 'right' : 'wrong');
+      const ok = r !== 'wrong';
+      if (ok) score++;
+      q.locked = true;
+      q.box.classList.add(ok ? 'right' : 'wrong');
+      if (q.inp) q.inp.disabled = true;
+      if (q.btns) q.btns.forEach(b => { b.disabled = true; if (isRight(b.val)) b.classList.add('right'); else if (b.classList.contains('sel')) b.classList.add('wrong'); });
+      q.fb.replaceChildren(ok && r === 'right'
+        ? el('div', { class: 'feedback ok' }, 'Correct')
+        : el('div', { class: 'feedback ' + (ok ? 'warn' : 'bad') }, el('div', { class: 'small muted' }, ok ? 'Counted as correct. The exact answer is' : 'Correct answer:'), el('div', { class: 'pre strong' }, q.s.a || '—')));
+    }
+    const pct = Math.round(score / qs.length * 100);
+    top.replaceChildren(el('div', { class: 'card score' },
+      el('div', { class: 'big' }, pct + '%'),
+      el('p', null, `${score} of ${qs.length} correct. ${pct >= 90 ? 'Excellent!' : pct >= 70 ? 'Good work!' : 'Keep practising!'}`),
+      el('div', { class: 'row' },
+        el('button', { class: 'btn primary', onclick: () => viewTest(d) }, 'New test'),
+        el('button', { class: 'btn', onclick: () => back('/deck/' + d.id) }, 'Back to the set'))));
+    submit.remove();
+    scrollTo({ top: 0, behavior: 'smooth' });
+  }
+}
+
+/* ---------- start ---------- */
+{
+  const sp = new URLSearchParams(location.search);
+  if (sp.has('text') || sp.has('title')) {
+    pendingShare = { text: sp.get('text') || '', title: sp.get('title') || '' };
+    history.replaceState({ d: 0 }, '', location.pathname + '#/import');
+  } else if (!history.state) {
+    history.replaceState({ d: 0 }, '', location.hash || '#/');
+  }
+}
+route();
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (navigator.storage && navigator.storage.persist && db.decks.length) navigator.storage.persist().catch(() => {});
+</script>
+</body>
+</html>
