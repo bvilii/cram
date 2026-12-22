@@ -284,8 +284,8 @@ function icon(name) {
   s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[name] + '</svg>';
   return s;
 }
-function iconBtn(name, label, onclick, cls) {
-  return el('button', { type: 'button', class: 'icon' + (cls ? ' ' + cls : ''), 'aria-label': label, title: label, onclick }, icon(name));
+function iconBtn(name, label, onclick, cls, key) {
+  return el('button', { type: 'button', class: 'icon' + (cls ? ' ' + cls : ''), 'aria-label': label, title: key ? `${label} (${key})` : label, onclick }, icon(name));
 }
 function seg(opts, val, onch) {
   const w = el('div', { class: 'seg', role: 'group' });
@@ -381,7 +381,7 @@ function speak(text) {
 
 /* ---------- navigation ---------- */
 const $app = document.getElementById('app');
-let cleanups = [], keyFn = null, gen = 0;
+let cleanups = [], keyFn = null, goBack = null, gen = 0;
 function onCleanup(f) { cleanups.push(f); }
 function runCleanup() {
   gen++; keyFn = null;
@@ -391,6 +391,13 @@ function runCleanup() {
 }
 function setKeys(fn) { keyFn = fn; }
 function setKeysSoon(fn) { const g = gen; setTimeout(() => { if (g === gen) keyFn = fn; }, 0); }
+// Esc is the Back button on every screen. In a field with text it only leaves the field.
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !goBack || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+  e.preventDefault();
+  if (e.target.matches && e.target.matches('input,textarea') && e.target.type !== 'checkbox' && e.target.value) e.target.blur();
+  else goBack();
+});
 document.addEventListener('keydown', e => {
   if (!keyFn || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.target.matches && e.target.matches('input,textarea') && e.key !== 'Enter') return;
@@ -409,8 +416,9 @@ function back(fallback) {
 addEventListener('popstate', route);
 function screen(title, backTo, actions, ...body) {
   document.title = title === 'Cram' ? 'Cram' : title + ' · Cram';
+  goBack = null;
   $app.replaceChildren(
-    el('header', { class: 'bar' }, backTo != null ? iconBtn('back', 'Back', () => back(backTo)) : null, el('h1', null, title), actions || []),
+    el('header', { class: 'bar' }, backTo != null ? iconBtn('back', 'Back', goBack = () => back(backTo), '', 'Esc') : null, el('h1', null, title), actions || []),
     el('main', null, ...body));
 }
 function route() {
@@ -748,7 +756,7 @@ function viewFlash(d, subset) {
       el('button', { class: 'btn bad', onclick: () => mark(false) }, icon('x'), 'Still learning'),
       el('button', { class: 'btn good', onclick: () => mark(true) }, icon('check'), 'Know it')),
     el('div', { class: 'tools' },
-      iconBtn('undo', 'Undo', undo),
+      iconBtn('undo', 'Undo', undo, '', 'Backspace'),
       iconBtn('shuffle', o.shuffle ? 'Shuffle is on' : 'Shuffle', () => { o.shuffle = !o.shuffle; save(); toast(o.shuffle ? 'Shuffled' : 'Shuffle off'); viewFlash(d, subset); }, o.shuffle ? 'toggled' : ''),
       iconBtn('speaker', 'Read aloud', () => { const c = order[i]; if (c) { const s = sides(d, c); speak(flipped ? s.a : s.q); } }),
       starBtn),
