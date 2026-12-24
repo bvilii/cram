@@ -118,6 +118,23 @@ html.lock .flash-area>p{margin:6px 0 0}
 .t-l{font-size:25px;font-weight:600}
 .t-m{font-size:20px}
 .t-s{font-size:16px;text-align:left}
+.scrub{display:flex;align-items:center;gap:2px;margin:-4px 0 6px;user-select:none;-webkit-user-select:none}
+.scrub .icon{touch-action:manipulation;-webkit-touch-callout:none}
+.scrub .icon:disabled{opacity:.3}
+.rail{position:relative;flex:1;min-width:0}
+.rail input{display:block;-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:0;padding:0;border:0;background:none;cursor:pointer;touch-action:none}
+.rail input:focus{outline:none}
+.rail input::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(to right,var(--accent) var(--at),var(--surface2) var(--at))}
+.rail input::-moz-range-track{height:8px;border-radius:4px;background:linear-gradient(to right,var(--accent) var(--at),var(--surface2) var(--at))}
+.rail input::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-10px;border-radius:50%;border:4px solid var(--surface);background:var(--accent);box-shadow:0 1px 6px rgba(0,0,0,.35)}
+.rail input::-moz-range-thumb{box-sizing:border-box;width:28px;height:28px;border-radius:50%;border:4px solid var(--surface);background:var(--accent);box-shadow:0 1px 6px rgba(0,0,0,.35)}
+.rail input:focus-visible::-webkit-slider-thumb{outline:2px solid var(--accent);outline-offset:2px}
+.rail input:focus-visible::-moz-range-thumb{outline:2px solid var(--accent);outline-offset:2px}
+.bubble{position:absolute;left:var(--at);bottom:46px;z-index:3;transform:translateX(-50%);padding:4px 14px;border-radius:12px;background:var(--accent);color:var(--accent-ink);font-size:24px;font-weight:800;pointer-events:none;opacity:0;transition:opacity .12s}
+.rail.on .bubble{opacity:1}
+.count{min-height:44px;padding:0 10px;border:0;border-radius:12px;background:none;font-weight:600;white-space:nowrap}
+.count:hover{background:var(--surface2)}
+input.count-in{width:84px;flex:none;text-align:center}
 .flash-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .tools{display:flex;justify-content:center;gap:8px;margin-top:8px}
 /* learn & test */
@@ -263,6 +280,7 @@ function el(tag, props, ...kids) {
 }
 const ICONS = {
   back: '<path d="M15 18l-6-6 6-6"/>',
+  next: '<path d="M9 18l6-6-6-6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   settings: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>',
@@ -395,7 +413,7 @@ function setKeysSoon(fn) { const g = gen; setTimeout(() => { if (g === gen) keyF
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || !goBack || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
   e.preventDefault();
-  if (e.target.matches && e.target.matches('input,textarea') && e.target.type !== 'checkbox' && e.target.value) e.target.blur();
+  if (e.target.matches && e.target.matches('input,textarea') && !['checkbox', 'range'].includes(e.target.type) && e.target.value) e.target.blur();
   else goBack();
 });
 document.addEventListener('keydown', e => {
@@ -741,17 +759,23 @@ function viewFlash(d, subset) {
   if (o.shuffle) shuffle(order);
   d.used = Date.now(); save();
   let i = 0, flipped = false, busy = false;
-  const know = [], still = [], hist = [];
-  const counter = el('span', { class: 'muted small' });
-  const bar = el('i');
+  let markTimer = 0;
+  const marks = []; // per position: true = know, false = still learning, empty = not sorted
+  const hist = [];  // sorted positions with their mark before, for undo
+  const many = order.length > 1;
+  const counter = el('button', { type: 'button', class: 'count', title: 'Go to a card number', onclick: askNumber });
+  const slider = el('input', { type: 'range', min: 1, max: order.length, step: 1, 'aria-label': 'Card number' });
+  const bubble = el('span', { class: 'bubble', 'aria-hidden': 'true' });
+  const rail = el('div', { class: 'rail' }, slider, bubble);
+  const prevBtn = stepBtn('back', 'Previous card', -1), nextBtn = stepBtn('next', 'Next card', 1);
   const front = el('div', { class: 'face card' }), backFace = el('div', { class: 'face back card' });
   const flip = el('div', { class: 'flip' }, front, backFace);
   const swipe = el('div', { class: 'swipe' }, flip);
   const stage = el('div', { class: 'stage', tabindex: 0, 'aria-label': 'Card. Tap to flip.' }, swipe);
   const starBtn = iconBtn('star', 'Star this card', () => { const c = order[i]; if (!c) return; c.star = !c.star; starBtn.classList.toggle('on', c.star); save(); }, 'star');
   const area = el('div', { class: 'flash-area' },
-    el('div', { class: 'flash-top' }, el('div', { class: 'progress grow' }, bar), counter),
     stage,
+    many ? el('div', { class: 'scrub' }, prevBtn, rail, nextBtn) : null,
     el('div', { class: 'flash-btns' },
       el('button', { class: 'btn bad', onclick: () => mark(false) }, icon('x'), 'Still learning'),
       el('button', { class: 'btn good', onclick: () => mark(true) }, icon('check'), 'Know it')),
@@ -761,7 +785,7 @@ function viewFlash(d, subset) {
       iconBtn('speaker', 'Read aloud', () => { const c = order[i]; if (c) { const s = sides(d, c); speak(flipped ? s.a : s.q); } }),
       starBtn),
     el('p', { class: 'muted small center' }, 'Tap the card to flip it. Swipe right if you know it, left if not.'));
-  screen(subset ? 'Flashcards: review' : 'Flashcards', '/deck/' + d.id, null, area);
+  screen(subset ? 'Flashcards: review' : 'Flashcards', '/deck/' + d.id, counter, area);
   document.documentElement.classList.add('lock');
   cleanups.push(() => document.documentElement.classList.remove('lock'));
 
@@ -777,42 +801,97 @@ function viewFlash(d, subset) {
     // a long text may scroll inside the card; elsewhere every touch drives the swipe
     for (const f of [front, backFace]) f.classList.toggle('scrolls', f.scrollHeight > f.clientHeight + 2);
     counter.textContent = `${i + 1} / ${order.length}`;
-    bar.style.width = (i / order.length * 100) + '%';
+    counter.setAttribute('aria-label', `Card ${i + 1} of ${order.length}. Go to a card number`);
+    slider.value = i + 1; bubble.textContent = i + 1;
+    // the middle of the 28px thumb, which stays inside the rail at both ends
+    const at = many ? i / (order.length - 1) : 0;
+    rail.style.setProperty('--at', `calc(14px + ${at} * (100% - 28px))`);
+    prevBtn.disabled = i === 0; nextBtn.disabled = i === order.length - 1;
     starBtn.classList.toggle('on', c.star);
   }
   const toggle = () => { flipped = !flipped; flip.classList.toggle('flipped', flipped); };
   function mark(ok) {
     if (busy || i >= order.length) return;
     busy = true;
-    (ok ? know : still).push(order[i]); hist.push(ok);
+    hist.push({ i, was: marks[i] }); marks[i] = ok;
     const dir = ok ? 1 : -1;
     swipe.dataset.dir = ok ? 'ok' : 'bad';
     swipe.style.transform = `translateX(${dir * 120}%) rotate(${dir * 12}deg)`;
     swipe.style.opacity = '0';
     const g = gen;
-    setTimeout(() => {
-      if (g !== gen) return;
-      swipe.style.transition = 'none'; swipe.style.transform = ''; swipe.style.opacity = ''; swipe.dataset.dir = '';
-      void swipe.offsetWidth;
-      swipe.style.transition = '';
-      busy = false; i++; show();
-    }, 220);
+    markTimer = setTimeout(() => { if (g === gen) { settle(); show(); } }, 220);
+  }
+  // ends the fly-out of a sorted card and moves on to the next one
+  function settle() {
+    if (!busy) return;
+    clearTimeout(markTimer);
+    swipe.style.transition = 'none'; swipe.style.transform = ''; swipe.style.opacity = ''; swipe.dataset.dir = '';
+    void swipe.offsetWidth;
+    swipe.style.transition = '';
+    busy = false; i++;
   }
   function undo() {
     if (busy || !hist.length) return;
-    (hist.pop() ? know : still).pop();
-    i--; show();
+    const h = hist.pop();
+    marks[h.i] = h.was; i = h.i; show();
+  }
+
+  // moving between cards without sorting them
+  function jump(n) {
+    settle();
+    i = clamp(n, 0, order.length - 1);
+    show();
+  }
+  function stepBtn(name, label, by) {
+    let wait = 0, rep = 0, held = false;
+    const stop = () => { clearTimeout(wait); clearInterval(rep); };
+    const b = iconBtn(name, label, () => { if (!held) jump(i + by); held = false; });
+    b.addEventListener('pointerdown', () => {
+      stop(); held = false;
+      wait = setTimeout(() => { held = true; rep = setInterval(() => { jump(i + by); if (b.disabled) stop(); }, 90); }, 350);
+    });
+    for (const t of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(t, stop);
+    b.addEventListener('contextmenu', e => e.preventDefault());
+    onCleanup(stop);
+    return b;
+  }
+  slider.addEventListener('input', () => jump(+slider.value - 1));
+  slider.addEventListener('pointerdown', () => rail.classList.add('on'));
+  // let go of the focus too, so that the arrow keys sort cards again
+  for (const t of ['pointerup', 'pointercancel']) slider.addEventListener(t, () => { rail.classList.remove('on'); setTimeout(() => slider.blur(), 0); });
+  function askNumber() {
+    if (!many) return;
+    settle();
+    if (i >= order.length) return finish();
+    let open = true;
+    const inp = el('input', { type: 'text', inputmode: 'numeric', class: 'count-in', placeholder: `1–${order.length}`, 'aria-label': 'Card number' });
+    const close = ok => {
+      if (!open) return;
+      open = false;
+      const n = parseInt(inp.value, 10);
+      inp.replaceWith(counter);
+      if (ok && n) jump(n - 1);
+    };
+    inp.addEventListener('keydown', e => {
+      e.stopPropagation();
+      if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); close(e.key === 'Enter'); }
+    });
+    inp.addEventListener('blur', () => close(true));
+    counter.replaceWith(inp);
+    inp.focus();
   }
   function finish() {
-    bar.style.width = '100%';
-    const again = still.slice();
+    counter.remove();
+    const again = order.filter((c, n) => marks[n] === false), skipped = order.filter((c, n) => marks[n] == null);
+    const know = order.length - again.length - skipped.length, all = !again.length && !skipped.length;
     area.replaceChildren(el('div', { class: 'card done' },
-      el('div', { class: 'big' }, again.length ? '💪' : '🎉'),
-      el('h2', null, again.length ? 'Round done, keep going!' : 'You know them all!'),
-      el('p', { class: 'muted' }, `Know: ${know.length} · Still learning: ${again.length}`),
+      el('div', { class: 'big' }, all ? '🎉' : '💪'),
+      el('h2', null, all ? 'You know them all!' : 'Round done, keep going!'),
+      el('p', { class: 'muted' }, `Know: ${know} · Still learning: ${again.length}` + (skipped.length ? ` · Skipped: ${skipped.length}` : '')),
       el('div', { class: 'stack' },
         again.length ? el('button', { class: 'btn primary block', onclick: () => viewFlash(d, again) }, `Review the ${plural(again.length, 'card')} you missed`) : null,
-        el('button', { class: 'btn block' + (again.length ? '' : ' primary'), onclick: () => viewFlash(d) }, 'Start over'),
+        skipped.length ? el('button', { class: 'btn block' + (again.length ? '' : ' primary'), onclick: () => viewFlash(d, skipped) }, `Go through the ${plural(skipped.length, 'card')} you skipped`) : null,
+        el('button', { class: 'btn block' + (all ? ' primary' : ''), onclick: () => viewFlash(d) }, 'Start over'),
         el('button', { class: 'btn block', onclick: () => go(`/study/${d.id}/learn`, true) }, 'Practise in Learn'),
         el('button', { class: 'btn block', onclick: () => back('/deck/' + d.id) }, 'Back to the set'))));
     setKeys(null);
@@ -847,6 +926,8 @@ function viewFlash(d, subset) {
     else if (e.key === 'ArrowRight') mark(true);
     else if (e.key === 'ArrowLeft') mark(false);
     else if (e.key === 'Backspace' || e.key === 'z') undo();
+    else if (e.key === 'PageDown' || e.key === 'PageUp') { e.preventDefault(); jump(i + (e.key === 'PageDown' ? 10 : -10)); }
+    else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); jump(e.key === 'Home' ? 0 : order.length - 1); }
   });
   show();
 }

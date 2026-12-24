@@ -11,7 +11,8 @@ on Android as an app ("Add to Home screen" / "Install app" in Chrome).
   of their own), text exported from Quizlet (a tab between term and definition), or use commas,
   dashes or your own separators. You can also open a .txt or .csv file.
 - **Flashcards:** tap to flip, swipe right if you know the card and left if not, undo,
-  shuffle, read aloud, then review the cards you missed.
+  shuffle, read aloud, then review the cards you missed or skipped. Drag the slider to go to any card,
+  hold ‹ or › to run through them, or tap the counter to type a number.
 - **Learn:** rounds of 7 cards. Each card is first asked as multiple choice, then as a written
   answer. Missed cards come back in the same round. Progress is saved.
 - **Test:** true or false, multiple choice and written questions, then a score.
@@ -20,7 +21,7 @@ on Android as an app ("Add to Home screen" / "Install app" in Chrome).
 - **Backup:** save all your sets to a JSON file, or restore them from one (Settings).
 - **Built-in sets:** sets in `decks.js` are added on first start. A deleted one stays deleted; raising its `v` updates open copies and keeps stars and progress for cards whose term did not change.
 - **Keyboard:** Esc goes back on every screen. Flashcards: Space flips, → know it, ← still learning,
-  Backspace undoes the last card.
+  Backspace undoes the last card, Page Up and Page Down move 10 cards, Home and End go to the ends.
 - Light and dark themes.
 
 ## Copying a set from Quizlet
