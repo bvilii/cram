@@ -136,6 +136,10 @@ html.lock .flash-area>p{margin:6px 0 0}
 .count{min-height:44px;padding:0 10px;border:0;border-radius:12px;background:none;font-weight:600;white-space:nowrap}
 .count:hover{background:var(--surface2)}
 input.count-in{width:84px;flex:none;text-align:center}
+.edit-card{box-sizing:border-box;width:min(640px,100vw - 24px);max-height:calc(100dvh - 24px);margin:12px auto auto;padding:12px 16px 4px;overflow:auto;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);color:var(--text)}
+.edit-card::backdrop{background:rgba(0,0,0,.55)}
+.edit-card textarea{resize:none;max-height:32dvh;overflow:auto}
+.edit-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .flash-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .tools{display:flex;justify-content:center;gap:8px;margin-top:8px}
 /* learn & test */
@@ -200,7 +204,7 @@ addEventListener('pagehide', saveNow);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-const newCard = (term, def) => ({ id: uid(), term, def, star: false, lv: 0 });
+const newCard = (term, def) => ({ id: uid(), term, def, star: false, lv: 0, own: true });
 const deckById = id => db.decks.find(d => d.id === id);
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
 function cleanDeck(x) {
@@ -220,6 +224,7 @@ function cleanDeck(x) {
       id: typeof c.id === 'string' && c.id ? c.id : uid(),
       term: String(c.term ?? ''), def: String(c.def ?? ''),
       star: !!c.star, lv: clamp(Math.floor(+c.lv || 0), 0, 2),
+      own: c.own ? true : undefined, // written or edited by the user
     })),
   };
 }
@@ -229,7 +234,8 @@ const db = loadDb();
 
 /* ---------- built-in sets ---------- */
 // Each built-in set is added once; a deleted one stays deleted. A newer version (v)
-// replaces the cards, keeping stars and progress for cards whose term is unchanged.
+// replaces the cards, keeping stars and progress for cards whose term is unchanged, and
+// every card the user has edited or added.
 (function addBuiltins() {
   const seen = db.settings.builtins = Object.assign({}, db.settings.builtins);
   let changed = false;
@@ -239,10 +245,14 @@ const db = loadDb();
     const old = deckById(b.id);
     if (had && !old) { seen[b.id] = b.v; changed = true; continue; }
     const prev = new Map((old ? old.cards : []).map(c => [c.term.trim(), c]));
+    const ids = new Set(b.cards.map(c => c.id));
+    const own = new Map((had ? old.cards : []).filter(c => c.own).map(c => [c.id, c]));
     const cards = b.cards.map(c => {
+      if (own.has(c.id)) return own.get(c.id);
       const p = prev.get(c.term.trim());
       return { id: c.id, term: c.term, def: c.def, star: p ? p.star : false, lv: p ? p.lv : 0 };
     });
+    cards.push(...[...own.values()].filter(c => !ids.has(c.id)));
     if (old) old.cards = cards;
     else db.decks.push(cleanDeck({ id: b.id, name: b.name, cards }));
     seen[b.id] = b.v; changed = true;
@@ -412,13 +422,13 @@ function setKeys(fn) { keyFn = fn; }
 function setKeysSoon(fn) { const g = gen; setTimeout(() => { if (g === gen) keyFn = fn; }, 0); }
 // Esc is the Back button on every screen. In a field with text it only leaves the field.
 document.addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || !goBack || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key !== 'Escape' || !goBack || document.querySelector('dialog[open]') || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
   e.preventDefault();
   if (e.target.matches && e.target.matches('input,textarea') && !['checkbox', 'range'].includes(e.target.type) && e.target.value) e.target.blur();
   else goBack();
 });
 document.addEventListener('keydown', e => {
-  if (!keyFn || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!keyFn || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
   if (e.target.matches && e.target.matches('input,textarea') && e.key !== 'Enter') return;
   keyFn(e);
 });
@@ -541,7 +551,7 @@ function viewEdit(d, isNew) {
   const renumber = () => [...rows.children].forEach((r, i) => { r.firstChild.textContent = i + 1; });
   function row(c) {
     const ta = (field, ph) => {
-      const t = el('textarea', { rows: 1, placeholder: ph, 'aria-label': ph, value: c[field], oninput: () => { c[field] = t.value; autoGrow(t); touch(); } });
+      const t = el('textarea', { rows: 1, placeholder: ph, 'aria-label': ph, value: c[field], oninput: () => { c[field] = t.value; c.own = true; autoGrow(t); touch(); } });
       requestAnimationFrame(() => autoGrow(t));
       return t;
     };
@@ -784,6 +794,7 @@ function viewFlash(d, subset) {
       iconBtn('undo', 'Undo', undo, '', 'Backspace'),
       iconBtn('shuffle', o.shuffle ? 'Shuffle is on' : 'Shuffle', () => { o.shuffle = !o.shuffle; save(); toast(o.shuffle ? 'Shuffled' : 'Shuffle off'); viewFlash(d, subset); }, o.shuffle ? 'toggled' : ''),
       iconBtn('speaker', 'Read aloud', () => { const c = order[i]; if (c) { const s = sides(d, c); speak(flipped ? s.a : s.q); } }),
+      iconBtn('edit', 'Edit this card', editCard, '', 'E'),
       starBtn),
     el('p', { class: 'muted small center' }, 'Tap the card to flip it. Swipe right if you know it, left if not.'));
   screen(subset ? 'Flashcards: review' : 'Flashcards', '/deck/' + d.id, counter, area);
@@ -835,6 +846,44 @@ function viewFlash(d, subset) {
     if (busy || !hist.length) return;
     const h = hist.pop();
     marks[h.i] = h.was; i = h.i; show();
+  }
+
+  function editCard() {
+    settle();
+    const c = order[i];
+    if (!c) return finish();
+    const side = flipped, onDef = flipped === (o.answer === 'def');
+    const field = (label, text) => {
+      const t = el('textarea', { rows: 2, required: true, value: text, oninput: () => autoGrow(t) });
+      return { t, row: el('label', { class: 'field' }, el('span', null, label), t) };
+    };
+    const term = field('Term', c.term), def = field('Definition', c.def);
+    const store = () => {
+      for (const { t } of [term, def]) if (!t.value.trim()) { t.value = ''; t.reportValidity(); return; }
+      if (term.t.value !== c.term || def.t.value !== c.def) {
+        c.term = term.t.value.trim(); c.def = def.t.value.trim(); c.own = true;
+        saveNow(); toast('Card saved');
+      }
+      shut();
+      show();
+      if (side) { flip.classList.add('instant'); toggle(); void flip.offsetWidth; flip.classList.remove('instant'); }
+    };
+    // the buttons are at the top, where the phone's keyboard can't cover them
+    const dlg = el('dialog', { class: 'edit-card', 'aria-label': 'Edit card' },
+      el('div', { class: 'edit-top' },
+        el('button', { type: 'button', class: 'btn slim', onclick: () => shut() }, 'Cancel'),
+        el('b', null, 'Edit card'),
+        el('button', { type: 'button', class: 'btn primary slim', onclick: store }, 'Save')),
+      term.row, def.row);
+    dlg.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); store(); } });
+    const shut = () => { dlg.close(); dlg.remove(); };
+    dlg.addEventListener('close', () => dlg.remove());
+    onCleanup(() => dlg.remove());
+    document.body.append(dlg);
+    dlg.showModal();
+    autoGrow(term.t); autoGrow(def.t);
+    const t = (onDef ? def : term).t;
+    t.focus(); t.setSelectionRange(t.value.length, t.value.length);
   }
 
   // moving between cards without sorting them
@@ -927,6 +976,7 @@ function viewFlash(d, subset) {
     else if (e.key === 'ArrowRight') mark(true);
     else if (e.key === 'ArrowLeft') mark(false);
     else if (e.key === 'Backspace' || e.key === 'z') undo();
+    else if (e.key === 'e' || e.key === 'E') { e.preventDefault(); editCard(); }
     else if (e.key === 'PageDown' || e.key === 'PageUp') { e.preventDefault(); jump(i + (e.key === 'PageDown' ? 10 : -10)); }
     else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); jump(e.key === 'Home' ? 0 : order.length - 1); }
   });
