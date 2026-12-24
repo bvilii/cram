@@ -100,7 +100,8 @@ details.help ol{padding-left:22px;margin:10px 0}
 /* the flashcards screen fills the window and does not scroll */
 html.lock,html.lock body{height:100%;overflow:hidden;overscroll-behavior:none}
 html.lock #app{box-sizing:border-box;height:100dvh;display:flex;flex-direction:column;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
-html.lock main{flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto}
+html.lock main{flex:1;min-height:0;display:flex;flex-direction:column}
+html.lock .done{min-height:0;overflow:auto}
 html.lock main>.flash-area{flex:1;min-height:0;display:flex;flex-direction:column}
 html.lock .stage{flex:1;min-height:0;display:flex}
 html.lock .swipe{flex:1;display:flex}
