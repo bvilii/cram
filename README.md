@@ -10,7 +10,7 @@ on Android as an app ("Add to Home screen" / "Install app" in Chrome).
 - **Import:** paste the card list copied from a Quizlet set page (term and definition on lines
   of their own), text exported from Quizlet (a tab between term and definition), or use commas,
   dashes or your own separators. You can also open a .txt or .csv file.
-- **Flashcards:** tap to flip, swipe right if you know the card and left if not, undo,
+- **Flashcards:** tap to flip, swipe right if you know the card and left if not, go back,
   shuffle, read aloud, then review the cards you missed or skipped. Drag the slider to go to any card,
   hold ‹ or › to run through them, or tap the counter to type a number.
   The pencil edits the card you are looking at.
@@ -22,7 +22,7 @@ on Android as an app ("Add to Home screen" / "Install app" in Chrome).
 - **Backup:** save all your sets to a JSON file, or restore them from one (Settings).
 - **Built-in sets:** sets in `decks.js` are added on first start. A deleted one stays deleted; raising its `v` updates open copies and keeps stars and progress for cards whose term did not change, and every card you edited or added.
 - **Keyboard:** Esc goes back on every screen. Flashcards: Space flips, → know it, ← still learning,
-  Backspace undoes the last card, E edits the current one (Ctrl+Enter saves), Page Up and Page Down move 10 cards, Home and End go to the ends.
+  Backspace goes back one card, E edits the current one (Ctrl+Enter saves), Page Up and Page Down move 10 cards, Home and End go to the ends.
 - Light and dark themes.
 
 ## Copying a set from Quizlet
