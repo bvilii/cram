@@ -73,6 +73,7 @@ button:disabled{cursor:default}
 .section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:24px 0 10px}
 .section-head h2{margin:0}
 .term-row{display:flex;gap:6px;padding:12px 4px 12px 14px;align-items:flex-start}
+.term-row .num{min-width:28px;padding-top:2px;font-size:14px;color:var(--muted);text-align:right;flex:none;margin:0 6px 0 -4px;font-variant-numeric:tabular-nums}
 .term-row .txt{flex:1;min-width:0}
 .term-row .d{color:var(--muted);margin-top:2px}
 .edit-row{display:flex;gap:6px;padding:10px 4px 10px 10px;align-items:flex-start}
@@ -530,9 +531,9 @@ function viewDeck(d) {
     el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: o.starOnly, onchange: e => { o.starOnly = e.target.checked; save(); } }), starLabel),
     el('div', { class: 'section-head' }, el('h2', null, 'Cards'),
       el('button', { class: 'btn slim', onclick: () => go('/import/' + d.id) }, icon('import'), 'Add from text')),
-    n ? el('div', { class: 'list' }, d.cards.map(c => {
+    n ? el('div', { class: 'list' }, d.cards.map((c, k) => {
       const sb = iconBtn('star', 'Star', () => { c.star = !c.star; sb.classList.toggle('on', c.star); save(); updStar(); }, 'star' + (c.star ? ' on' : ''));
-      return el('div', { class: 'card term-row' },
+      return el('div', { class: 'card term-row' }, el('span', { class: 'num' }, k + 1),
         el('div', { class: 'txt' }, el('div', { class: 'pre strong' }, c.term || '—'), el('div', { class: 'pre d' }, c.def || '—')), sb);
     })) : el('p', { class: 'muted' }, 'No cards yet.'),
     el('div', { class: 'row mt' },
