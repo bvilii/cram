@@ -140,6 +140,7 @@ input.count-in{width:84px;flex:none;text-align:center}
 .edit-card{box-sizing:border-box;width:min(640px,100vw - 24px);max-height:calc(100dvh - 24px);margin:12px auto auto;padding:12px 16px 4px;overflow:auto;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);color:var(--text)}
 .edit-card::backdrop{background:rgba(0,0,0,.55)}
 .edit-card textarea{resize:none;max-height:32dvh;overflow:auto}
+.edit-del{margin:4px 0 12px}
 .edit-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .flash-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .tools{display:flex;justify-content:center;gap:8px;margin-top:8px}
@@ -208,6 +209,10 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const newCard = (term, def) => ({ id: uid(), term, def, star: false, lv: 0, own: true });
 const deckById = id => db.decks.find(d => d.id === id);
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
+function deleteCard(d, c) {
+  d.cards = d.cards.filter(x => x !== c);
+  d.gone = [...new Set([...(d.gone || []), c.id])];
+}
 function cleanDeck(x) {
   x = x && typeof x === 'object' ? x : {};
   const o = x.opts && typeof x.opts === 'object' ? x.opts : {};
@@ -216,6 +221,7 @@ function cleanDeck(x) {
     id: typeof x.id === 'string' && x.id ? x.id : uid(),
     name: String(x.name ?? '').slice(0, 300),
     created: +x.created || Date.now(),
+    gone: Array.isArray(x.gone) ? x.gone.filter(g => typeof g === 'string') : undefined, // deleted cards of a built-in set
     used: +x.used || +x.created || Date.now(),
     opts: {
       answer: o.answer === 'term' ? 'term' : 'def', starOnly: !!o.starOnly, shuffle: !!o.shuffle,
@@ -236,19 +242,21 @@ const db = loadDb();
 /* ---------- built-in sets ---------- */
 // Each built-in set is added once; a deleted one stays deleted. A newer version (v)
 // replaces the cards, keeping stars and progress for cards whose term is unchanged, and
-// every card the user has edited or added.
+// every card the user has edited or added. Cards the user deleted stay deleted.
 (function addBuiltins() {
   const seen = db.settings.builtins = Object.assign({}, db.settings.builtins);
   let changed = false;
   for (const b of self.BUILTIN_DECKS || []) {
     const had = seen[b.id] || 0;
-    if (had >= b.v) continue;
     const old = deckById(b.id);
+    if (had === b.v && old) changed = noteChanges(old, b) || changed;
+    if (had >= b.v) continue;
     if (had && !old) { seen[b.id] = b.v; changed = true; continue; }
     const prev = new Map((old ? old.cards : []).map(c => [c.term.trim(), c]));
     const ids = new Set(b.cards.map(c => c.id));
     const own = new Map((had ? old.cards : []).filter(c => c.own).map(c => [c.id, c]));
-    const cards = b.cards.map(c => {
+    const gone = new Set(old && old.gone);
+    const cards = b.cards.filter(c => !gone.has(c.id)).map(c => {
       if (own.has(c.id)) return own.get(c.id);
       const p = prev.get(c.term.trim());
       return { id: c.id, term: c.term, def: c.def, star: p ? p.star : false, lv: p ? p.lv : 0 };
@@ -259,6 +267,21 @@ const db = loadDb();
     seen[b.id] = b.v; changed = true;
   }
   if (changed) saveNow();
+
+  // Finds edits and deletions made before the app kept track of them.
+  function noteChanges(d, b) {
+    const mine = new Map(d.cards.map(c => [c.id, c]));
+    if (!b.cards.some(c => mine.has(c.id))) return false;
+    const gone = new Set(d.gone), before = gone.size;
+    let found = false;
+    for (const c of b.cards) {
+      const m = mine.get(c.id);
+      if (!m) gone.add(c.id);
+      else if (!m.own && (m.term !== c.term || m.def !== c.def)) { m.own = true; found = true; }
+    }
+    if (gone.size > before) { d.gone = [...gone]; found = true; }
+    return found;
+  }
 })();
 
 /* ---------- theme ---------- */
@@ -301,6 +324,7 @@ const ICONS = {
   cards: '<rect x="3" y="7" width="14" height="13" rx="2"/><path d="M7 4h12a2 2 0 012 2v11"/>',
   learn: '<path d="M20 12a8 8 0 11-2.3-5.6"/><path d="M20 4v5h-5"/><path d="M9 12l2 2 4-4"/>',
   test: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 13l2 2 4-4"/>',
+  export: '<path d="M12 15V3M7 8l5-5 5 5M4 17v3h16v-3"/>',
   import: '<path d="M12 3v12M7 10l5 5 5-5M4 17v3h16v-3"/>',
   shuffle: '<path d="M3 7h3c4 0 6 10 10 10h5M18 14l3 3-3 3M3 17h3c1.6 0 2.8-1.6 4-3.5M14 7h7M18 4l3 3-3 3"/>',
   speaker: '<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/>',
@@ -514,6 +538,7 @@ function viewDeck(d) {
   updStar();
   const mode = (ic, label, m) => el('button', { class: 'card mode', disabled: !n, onclick: () => go(`/study/${d.id}/${m}`) }, icon(ic), label);
   screen(d.name || 'Untitled set', '/', [
+    n ? iconBtn('export', 'Export (backup file, restore it in Settings)', () => { saveBackup([d], d.name.trim() || 'set'); toast('Backup file saved. Restore it in Settings'); }) : [],
     iconBtn('edit', 'Edit set', () => go('/edit/' + d.id)),
     iconBtn('trash', 'Delete set', () => {
       if (!confirm(`Delete "${d.name || 'Untitled set'}"? This can't be undone.`)) return;
@@ -545,6 +570,10 @@ function viewDeck(d) {
 }
 
 /* ---------- editor ---------- */
+function confirmDelete(c) {
+  const name = c.term.trim() || c.def.trim();
+  return !name || confirm(`Delete the card "${name.length > 80 ? name.slice(0, 80) + '…' : name}"? This can't be undone.`);
+}
 function viewEdit(d, isNew) {
   const touch = () => save();
   const title = el('input', { type: 'text', value: d.name, placeholder: 'e.g. Biology, chapter 4', oninput: e => { d.name = e.target.value; touch(); } });
@@ -558,7 +587,7 @@ function viewEdit(d, isNew) {
     };
     const r = el('div', { class: 'card edit-row' }, el('span', { class: 'num' }),
       el('div', { class: 'edit-fields' }, ta('term', 'Term'), ta('def', 'Definition')),
-      iconBtn('trash', 'Delete card', () => { d.cards = d.cards.filter(x => x !== c); r.remove(); renumber(); touch(); }));
+      iconBtn('trash', 'Delete card', () => { if (!confirmDelete(c)) return; deleteCard(d, c); r.remove(); renumber(); touch(); }));
     return r;
   }
   rows.append(...d.cards.map(row));
@@ -571,7 +600,7 @@ function viewEdit(d, isNew) {
     r.querySelector('textarea').focus();
   };
   onCleanup(() => {
-    d.cards = d.cards.filter(c => c.term.trim() || c.def.trim());
+    d.cards.filter(c => !c.term.trim() && !c.def.trim()).forEach(c => deleteCard(d, c));
     if (!d.name.trim() && !d.cards.length) db.decks = db.decks.filter(x => x !== d);
     else if (!d.name.trim()) d.name = 'Untitled set';
     saveNow();
@@ -719,6 +748,15 @@ function viewImport(target) {
 }
 
 /* ---------- settings ---------- */
+function saveBackup(decks, name) {
+  const now = new Date(), two = n => String(n).padStart(2, '0');
+  const day = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+  const part = name ? name.replace(/[\\/:*?"<>|\s]+/g, '-').slice(0, 60) : 'backup';
+  const blob = new Blob([JSON.stringify({ app: 'cram', version: 1, exported: now.toISOString(), decks }, null, 1)], { type: 'application/json' });
+  const a = el('a', { href: URL.createObjectURL(blob), download: `cram-${part}-${day}.json` });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
 function viewSettings() {
   const total = db.decks.reduce((s, d) => s + d.cards.length, 0);
   const fileIn = el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async e => {
@@ -739,19 +777,13 @@ function viewSettings() {
       route();
     } catch (err) { toast('That file is not a Cram backup'); }
   } });
-  const exportBackup = () => {
-    const blob = new Blob([JSON.stringify({ app: 'cram', version: 1, exported: new Date().toISOString(), decks: db.decks }, null, 1)], { type: 'application/json' });
-    const a = el('a', { href: URL.createObjectURL(blob), download: `cram-backup-${new Date().toISOString().slice(0, 10)}.json` });
-    document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  };
   screen('Settings', '/', null,
     el('section', { class: 'card pad' }, el('h2', null, 'Theme'),
       seg([['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], db.settings.theme, v => { db.settings.theme = v; save(); applyTheme(); })),
     el('section', { class: 'card pad' }, el('h2', null, 'Backup'),
       el('p', { class: 'muted small' }, 'Your sets live only on this device. Save a backup file now and then, or use one to move your sets to another phone.'),
       el('div', { class: 'row' },
-        el('button', { class: 'btn', onclick: exportBackup, disabled: !db.decks.length }, 'Save backup'),
+        el('button', { class: 'btn', onclick: () => saveBackup(db.decks), disabled: !db.decks.length }, 'Save backup'),
         el('button', { class: 'btn', onclick: () => fileIn.click() }, 'Restore backup')), fileIn),
     el('section', { class: 'card pad' }, el('h2', null, 'About'),
       el('p', { class: 'muted small', style: 'margin:0' }, `Cram: ${plural(db.decks.length, 'set')}, ${plural(total, 'card')}. No account, no ads, no tracking, and it works offline.`)));
@@ -773,7 +805,6 @@ function viewFlash(d, subset) {
   let i = 0, flipped = false, busy = false;
   let markTimer = 0;
   const marks = []; // per position: true = know, false = still learning, empty = not sorted
-  const many = order.length > 1;
   const counter = el('button', { type: 'button', class: 'count', title: 'Go to a card number', onclick: askNumber });
   const slider = el('input', { type: 'range', min: 1, max: order.length, step: 1, 'aria-label': 'Card number' });
   const bubble = el('span', { class: 'bubble', 'aria-hidden': 'true' });
@@ -786,7 +817,7 @@ function viewFlash(d, subset) {
   const starBtn = iconBtn('star', 'Star this card', () => { const c = order[i]; if (!c) return; c.star = !c.star; starBtn.classList.toggle('on', c.star); save(); }, 'star');
   const area = el('div', { class: 'flash-area' },
     stage,
-    many ? el('div', { class: 'scrub' }, prevBtn, rail, nextBtn) : null,
+    el('div', { class: 'scrub', hidden: order.length < 2 }, prevBtn, rail, nextBtn),
     el('div', { class: 'flash-btns' },
       el('button', { class: 'btn bad', onclick: () => mark(false) }, icon('x'), 'Still learning'),
       el('button', { class: 'btn good', onclick: () => mark(true) }, icon('check'), 'Know it')),
@@ -816,7 +847,7 @@ function viewFlash(d, subset) {
     counter.setAttribute('aria-label', `Card ${i + 1} of ${order.length}. Go to a card number`);
     slider.value = i + 1; bubble.textContent = i + 1;
     // the middle of the 28px thumb, which stays inside the rail at both ends
-    const at = many ? i / (order.length - 1) : 0;
+    const at = order.length > 1 ? i / (order.length - 1) : 0;
     rail.style.setProperty('--at', `calc(14px + ${at} * (100% - 28px))`);
     prevBtn.disabled = i === 0; nextBtn.disabled = i === order.length - 1;
     starBtn.classList.toggle('on', c.star);
@@ -863,13 +894,23 @@ function viewFlash(d, subset) {
       show();
       if (side) { flip.classList.add('instant'); toggle(); void flip.offsetWidth; flip.classList.remove('instant'); }
     };
+    const remove = () => {
+      if (!confirmDelete(c)) return;
+      deleteCard(d, c); saveNow();
+      shut(); toast('Card deleted');
+      order.splice(i, 1); marks.splice(i, 1);
+      if (!order.length) return emptyStudy(d, 'Flashcards');
+      slider.max = order.length;
+      jump(i);
+    };
     // the buttons are at the top, where the phone's keyboard can't cover them
     const dlg = el('dialog', { class: 'edit-card', 'aria-label': 'Edit card' },
       el('div', { class: 'edit-top' },
         el('button', { type: 'button', class: 'btn slim', onclick: () => shut() }, 'Cancel'),
         el('b', null, 'Edit card'),
         el('button', { type: 'button', class: 'btn primary slim', onclick: store }, 'Save')),
-      term.row, def.row);
+      term.row, def.row,
+      el('button', { type: 'button', class: 'btn bad block edit-del', onclick: remove }, icon('trash'), 'Delete card'));
     dlg.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); store(); } });
     const shut = () => { dlg.close(); dlg.remove(); };
     dlg.addEventListener('close', () => dlg.remove());
@@ -907,7 +948,7 @@ function viewFlash(d, subset) {
   // let go of the focus too, so that the arrow keys sort cards again
   for (const t of ['pointerup', 'pointercancel']) slider.addEventListener(t, () => { rail.classList.remove('on'); setTimeout(() => slider.blur(), 0); });
   function askNumber() {
-    if (!many) return;
+    if (order.length < 2) return;
     settle();
     if (i >= order.length) return finish();
     let open = true;
