@@ -2,7 +2,7 @@
 // network takes too long, the saved copy is used.
 // Every request skips the browser's own cache: GitHub Pages lets it keep files for 10 minutes,
 // which could otherwise save an old page as the new version.
-const CACHE = 'cram-v18';
+const CACHE = 'cram-v19';
 const FILES = ['./', './index.html', './decks.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 const WAIT = 2500; // ms
 

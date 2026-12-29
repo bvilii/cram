@@ -146,10 +146,17 @@ input.count-in{width:84px;flex:none;text-align:center}
 @keyframes drawer{from{transform:translateX(-100%)}}
 .drawer-top{display:flex;align-items:center;gap:6px}
 .drawer>p{margin:8px 2px}
-.found{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px;margin-right:-14px;padding:0 14px calc(14px + env(safe-area-inset-bottom)) 0}
-.hit{display:flex;gap:10px;flex:none;width:100%;padding:12px;text-align:left}
-.hit:hover,.hit:focus-visible{border-color:var(--accent)}
-.hit .num{flex:none;min-width:26px;text-align:right;font-size:14px;line-height:1.65;color:var(--muted);font-variant-numeric:tabular-nums}
+.found{position:relative;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px;margin-right:-14px;padding:0 14px calc(14px + env(safe-area-inset-bottom)) 0}
+.hit{display:flex;align-items:stretch;flex:none;width:100%;box-shadow:none}
+.hit:hover,.hit.now{border-color:var(--accent)}
+.hit.now{background:var(--accent-soft)}
+.hit.drag{position:relative;z-index:2;border-color:var(--accent);box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.grip{display:grid;place-items:center;flex:none;width:44px;min-height:44px;margin-right:-8px;padding:0;border:0;background:none;color:var(--muted);cursor:grab;touch-action:none}
+.grip svg{width:22px;height:22px}
+.drag .grip{cursor:grabbing;color:var(--accent)}
+.found:has(.drag){cursor:grabbing;user-select:none;-webkit-user-select:none}
+.go{flex:1;padding:11px 12px 11px 10px;border:0;background:none;text-align:left}
+.hit .num{flex:none;min-width:36px;padding-top:11px;text-align:right;font-size:14px;line-height:1.65;color:var(--muted);font-variant-numeric:tabular-nums}
 .hit .pre{min-width:0}
 mark{background:var(--accent-soft);color:var(--accent);font-weight:700;border-radius:3px}
 .edit-del{margin:4px 0 12px}
@@ -233,6 +240,7 @@ function cleanDeck(x) {
     id: typeof x.id === 'string' && x.id ? x.id : uid(),
     name: String(x.name ?? '').slice(0, 300),
     created: +x.created || Date.now(),
+    sorted: x.sorted ? true : undefined, // the user changed the order of the cards
     gone: Array.isArray(x.gone) ? x.gone.filter(g => typeof g === 'string') : undefined, // deleted cards of a built-in set
     used: +x.used || +x.created || Date.now(),
     opts: {
@@ -274,6 +282,10 @@ const db = loadDb();
       return { id: c.id, term: c.term, def: c.def, star: p ? p.star : false, lv: p ? p.lv : 0 };
     });
     cards.push(...[...own.values()].filter(c => !ids.has(c.id)));
+    if (old && old.sorted) {
+      const at = new Map(old.cards.map((c, n) => [c.id, n]));
+      cards.sort((x, y) => (at.get(x.id) ?? Infinity) - (at.get(y.id) ?? Infinity) || 0);
+    }
     if (old) old.cards = cards;
     else db.decks.push(cleanDeck({ id: b.id, name: b.name, cards }));
     seen[b.id] = b.v; changed = true;
@@ -336,6 +348,7 @@ const ICONS = {
   cards: '<rect x="3" y="7" width="14" height="13" rx="2"/><path d="M7 4h12a2 2 0 012 2v11"/>',
   learn: '<path d="M20 12a8 8 0 11-2.3-5.6"/><path d="M20 4v5h-5"/><path d="M9 12l2 2 4-4"/>',
   test: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 13l2 2 4-4"/>',
+  grip: '<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   export: '<path d="M12 15V3M7 8l5-5 5 5M4 17v3h16v-3"/>',
   import: '<path d="M12 3v12M7 10l5 5 5-5M4 17v3h16v-3"/>',
@@ -808,6 +821,65 @@ function emptyStudy(d, title) {
     el('p', null, 'There are no cards to study in this set yet.'),
     el('button', { class: 'btn primary', onclick: () => go('/edit/' + d.id, true) }, 'Add cards')));
 }
+// Lets the rows of a scrolling list be dragged by their .grip. The numbers follow while dragging.
+function sortable(list, onDone) {
+  let r = null, pid = 0, y = 0, grab = 0, moved = false, frame = 0;
+  const number = () => { [...list.children].forEach((x, n) => { x.querySelector('.num').textContent = n + 1; }); };
+  // the other rows are moved around the dragged one, which keeps its pointer that way
+  function pass(other, down) {
+    if (down) r.before(other); else r.after(other);
+    const a = r.querySelector('.num'), b = other.querySelector('.num');
+    [a.textContent, b.textContent] = [b.textContent, a.textContent];
+    moved = true;
+  }
+  function follow() {
+    const top = y - list.getBoundingClientRect().top + list.scrollTop - grab;
+    for (let n; (n = r.nextElementSibling) && top + r.offsetHeight > n.offsetTop + n.offsetHeight / 2;) pass(n, true);
+    for (let n; (n = r.previousElementSibling) && top < n.offsetTop + n.offsetHeight / 2;) pass(n, false);
+    const max = list.scrollHeight - r.offsetHeight;
+    r.style.transform = `translateY(${clamp(top, 0, max) - r.offsetTop}px)`;
+  }
+  // near the top or bottom edge the list scrolls by itself, faster closer to the edge
+  function scroll() {
+    if (!r || !r.isConnected) return;
+    const b = list.getBoundingClientRect(), zone = 70;
+    const by = y < b.top + zone ? y - b.top - zone : y > b.bottom - zone ? y - b.bottom + zone : 0;
+    if (by) {
+      const was = list.scrollTop;
+      list.scrollTop += clamp(by / zone, -1, 1) * 28;
+      if (list.scrollTop !== was) follow();
+    }
+    frame = requestAnimationFrame(scroll);
+  }
+  function end() {
+    if (!r) return;
+    cancelAnimationFrame(frame);
+    r.classList.remove('drag'); r.style.transform = '';
+    r = null;
+    if (moved) onDone();
+  }
+  list.addEventListener('pointerdown', e => {
+    const g = e.target.closest('.grip');
+    if (!g || r || e.button) return;
+    e.preventDefault();
+    r = g.closest('.hit'); pid = e.pointerId; y = e.clientY; moved = false;
+    grab = y - r.getBoundingClientRect().top;
+    try { list.setPointerCapture(pid); } catch (err) { /* ignore */ }
+    r.classList.add('drag');
+    frame = requestAnimationFrame(scroll);
+  });
+  list.addEventListener('pointermove', e => { if (r && e.pointerId === pid) { y = e.clientY; follow(); } });
+  for (const t of ['pointerup', 'pointercancel']) list.addEventListener(t, e => { if (e.pointerId === pid) end(); });
+  list.addEventListener('keydown', e => {
+    const g = e.target.closest('.grip'), down = e.key === 'ArrowDown';
+    if (!g || r || !(down || e.key === 'ArrowUp')) return;
+    e.preventDefault();
+    const x = g.closest('.hit'), n = down ? x.nextElementSibling : x.previousElementSibling;
+    if (!n) return;
+    if (down) x.before(n); else x.after(n);
+    number(); x.scrollIntoView({ block: 'nearest' }); onDone();
+  });
+}
 // shows a dialog and returns the function that closes it
 function openDialog(dlg) {
   dlg.addEventListener('close', () => dlg.remove());
@@ -879,7 +951,7 @@ function viewFlash(d, subset) {
   if (!order.length) return emptyStudy(d, 'Flashcards');
   if (o.shuffle) shuffle(order);
   d.used = Date.now(); save();
-  let i = 0, flipped = false, busy = false, query = '';
+  let i = 0, flipped = false, busy = false;
   let markTimer = 0;
   const marks = []; // per position: true = know, false = still learning, empty = not sorted
   const counter = el('button', { type: 'button', class: 'count', title: 'Go to a card number', onclick: askNumber });
@@ -893,7 +965,7 @@ function viewFlash(d, subset) {
   const stage = el('div', { class: 'stage', tabindex: 0, 'aria-label': 'Card. Tap to flip.' }, swipe);
   const starBtn = iconBtn('star', 'Star this card', () => { const c = order[i]; if (!c) return; c.star = !c.star; starBtn.classList.toggle('on', c.star); save(); }, 'star');
   const scrub = el('div', { class: 'scrub' }, prevBtn, rail, nextBtn);
-  const searchBtn = iconBtn('search', 'Search', openSearch, '', 'F');
+  const searchBtn = iconBtn('search', 'Search and reorder cards', () => openList(), '', 'F');
   const area = el('div', { class: 'flash-area' },
     stage,
     scrub,
@@ -989,36 +1061,67 @@ function viewFlash(d, subset) {
       toast(`Card added as number ${order.length}`);
     });
   }
-  function openSearch() {
+  // the panel with every card of the set: search it, open a card, or drag the cards into another order
+  function openList(typing) {
     settle();
     if (i >= order.length) return finish();
+    const cur = order[i];
     const list = el('div', { class: 'found' }), info = el('p', { class: 'muted small', role: 'status' });
-    const inp = el('input', { type: 'text', value: query, placeholder: 'Search in terms', 'aria-label': 'Search in terms', autocomplete: 'off', enterkeyhint: 'search', oninput: () => { query = inp.value; find(); } });
+    const inp = el('input', { type: 'text', placeholder: 'Search in terms', 'aria-label': 'Search in terms', autocomplete: 'off', enterkeyhint: 'search', oninput: () => find() });
     const open = c => {
       let n = order.indexOf(c);
       // not in this round (for example only starred cards are): it comes next
       if (n < 0) { n = i + 1; order.splice(n, 0, c); marks.splice(n, 0, undefined); }
       shut(); jump(n);
     };
+    function row(c, n, ranges) {
+      const r = el('div', { class: 'card hit' + (c === cur ? ' now' : '') },
+        ranges ? null : el('button', { type: 'button', class: 'grip', title: 'Drag to reorder', 'aria-label': 'Reorder: drag, or use the up and down arrow keys' }, icon('grip')),
+        el('span', { class: 'num' }, n + 1),
+        el('button', { type: 'button', class: 'pre go', onclick: () => open(c) }, ranges ? highlight(c.term, ranges) : c.term || c.def));
+      r.card = c;
+      return r;
+    }
     function find() {
-      const words = fold(query).text.split(/\s+/).filter(Boolean);
-      const hits = [];
-      if (words.length) for (const c of d.cards) { const r = matches(c.term, words); if (r) hits.push([c, r]); }
-      info.textContent = words.length ? (hits.length ? plural(hits.length, 'card') : 'No term matches') : 'Capitals and accents do not matter.';
-      list.replaceChildren(...hits.map(([c, r]) => {
-        const n = order.indexOf(c);
-        return el('button', { type: 'button', class: 'card hit', onclick: () => open(c) },
-          el('span', { class: 'num' }, n < 0 ? '–' : n + 1), el('span', { class: 'pre' }, highlight(c.term, r)));
-      }));
+      const words = fold(inp.value).text.split(/\s+/).filter(Boolean);
+      const rows = [];
+      d.cards.forEach((c, n) => {
+        const r = words.length ? matches(c.term, words) : null;
+        if (r || !words.length) rows.push(row(c, n, r));
+      });
+      info.textContent = !words.length ? `${plural(rows.length, 'card')}. ` + (o.shuffle ? 'Dragging changes the order of the set, not of this shuffled round.' : 'Drag the dots to change the order.')
+        : rows.length ? plural(rows.length, 'card') : 'No term matches';
+      list.replaceChildren(...rows);
       list.scrollTop = 0;
     }
-    inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && list.firstChild) { e.preventDefault(); e.stopPropagation(); list.firstChild.click(); } });
-    const dlg = el('dialog', { class: 'drawer', 'aria-label': 'Search' },
+    sortable(list, () => reorder([...list.children].map(r => r.card)));
+    inp.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' || e.isComposing) return;
+      e.preventDefault(); e.stopPropagation();
+      if (inp.value.trim() && list.firstChild) open(list.firstChild.card);
+    });
+    // on a phone the keyboard would cover the list, so there it opens only when the field is tapped
+    const type = typing || matchMedia('(pointer:fine)').matches;
+    const dlg = el('dialog', { class: 'drawer', 'aria-label': 'Cards' },
       el('div', { class: 'drawer-top' }, inp, iconBtn('x', 'Close', () => shut(), '', 'Esc')), info, list);
+    (type ? inp : dlg.querySelector('.icon')).setAttribute('autofocus', '');
+    find();
     const shut = openDialog(dlg);
     // a click beside the panel closes it
     dlg.addEventListener('pointerdown', e => { if (e.target === dlg && e.clientX > dlg.getBoundingClientRect().right) shut(); });
-    find(); inp.focus(); inp.select();
+    const now = list.querySelector('.now');
+    if (now) list.scrollTop = now.offsetTop - list.clientHeight / 3;
+  }
+  function reorder(cards) {
+    d.cards = cards; d.sorted = true;
+    saveNow();
+    if (o.shuffle) return;
+    // this round follows; the card on screen and the marks stay with their cards
+    const at = new Map(cards.map((c, n) => [c, n])), cur = order[i];
+    const round = order.map((c, n) => [c, marks[n]]).sort((x, y) => at.get(x[0]) - at.get(y[0]));
+    round.forEach(([c, m], n) => { order[n] = c; marks[n] = m; });
+    i = order.indexOf(cur);
+    place();
   }
 
   // moving between cards without sorting them
@@ -1115,7 +1218,7 @@ function viewFlash(d, subset) {
     else if (e.key === 'Backspace' || e.key === 'z') { e.preventDefault(); step(-1); }
     else if (e.key === 'e' || e.key === 'E') { e.preventDefault(); editCard(); }
     else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); addCard(); }
-    else if (e.key === 'f' || e.key === 'F') { e.preventDefault(); openSearch(); }
+    else if (e.key === 'f' || e.key === 'F') { e.preventDefault(); openList(true); }
     else if (e.key === 'PageDown' || e.key === 'PageUp') { e.preventDefault(); step(e.key === 'PageDown' ? 10 : -10); }
     else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); jump(e.key === 'Home' ? 0 : order.length - 1); }
   });

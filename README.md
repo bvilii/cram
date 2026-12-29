@@ -14,16 +14,17 @@ on Android as an app ("Add to Home screen" / "Install app" in Chrome).
   shuffle, read aloud, then review the cards you missed or skipped. Drag the slider to go to any card,
   hold ‹ or › to run through them, or tap the counter to type a number.
   The pencil edits or deletes the card you are looking at, and the plus adds a new one.
-  The magnifier searches the terms, ignoring capitals and accents, and opens the card you pick.
+  The magnifier lists every card of the set: drag the dots to change their order, search the terms
+  (capitals and accents do not matter), and pick a card to open it.
 - **Learn:** rounds of 7 cards. Each card is first asked as multiple choice, then as a written
   answer. Missed cards come back in the same round. Progress is saved.
 - **Test:** true or false, multiple choice and written questions, then a score.
 - **Answer checking:** ignores case and punctuation, and accepts `a / b` alternatives and a
   missing `(note)`. A small typo or a missing accent counts as correct, and you are shown the exact answer.
 - **Backup:** export one set from its page, or save all of them in Settings, to a JSON file. Restore either one in Settings.
-- **Built-in sets:** sets in `decks.js` are added on first start. A deleted one stays deleted; raising its `v` updates open copies and keeps stars and progress for cards whose term did not change, and every card you edited or added. Cards you deleted stay deleted.
+- **Built-in sets:** sets in `decks.js` are added on first start. A deleted one stays deleted; raising its `v` updates open copies and keeps stars and progress for cards whose term did not change, and every card you edited or added. Cards you deleted stay deleted, and your own order stays.
 - **Keyboard:** Esc goes back on every screen. Flashcards: Space flips, → know it, ← still learning,
-  Backspace goes back one card, E edits the current one (Ctrl+Enter saves), N adds a card, F searches, Page Up and Page Down move 10 cards, Home and End go to the ends.
+  Backspace goes back one card, E edits the current one (Ctrl+Enter saves), N adds a card, F opens the card list, Page Up and Page Down move 10 cards, Home and End go to the ends.
 - Light and dark themes.
 
 ## Copying a set from Quizlet
