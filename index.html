@@ -993,7 +993,7 @@ function viewFlash(d, subset) {
     settle();
     if (i >= order.length) return finish();
     const list = el('div', { class: 'found' }), info = el('p', { class: 'muted small', role: 'status' });
-    const inp = el('input', { type: 'text', value: query, placeholder: 'Search in definitions', 'aria-label': 'Search in definitions', autocomplete: 'off', enterkeyhint: 'search', oninput: () => { query = inp.value; find(); } });
+    const inp = el('input', { type: 'text', value: query, placeholder: 'Search in terms', 'aria-label': 'Search in terms', autocomplete: 'off', enterkeyhint: 'search', oninput: () => { query = inp.value; find(); } });
     const open = c => {
       let n = order.indexOf(c);
       // not in this round (for example only starred cards are): it comes next
@@ -1003,12 +1003,12 @@ function viewFlash(d, subset) {
     function find() {
       const words = fold(query).text.split(/\s+/).filter(Boolean);
       const hits = [];
-      if (words.length) for (const c of d.cards) { const r = matches(c.def, words); if (r) hits.push([c, r]); }
-      info.textContent = words.length ? (hits.length ? plural(hits.length, 'card') : 'No definition matches') : 'Capitals and accents do not matter.';
+      if (words.length) for (const c of d.cards) { const r = matches(c.term, words); if (r) hits.push([c, r]); }
+      info.textContent = words.length ? (hits.length ? plural(hits.length, 'card') : 'No term matches') : 'Capitals and accents do not matter.';
       list.replaceChildren(...hits.map(([c, r]) => {
         const n = order.indexOf(c);
         return el('button', { type: 'button', class: 'card hit', onclick: () => open(c) },
-          el('span', { class: 'num' }, n < 0 ? '–' : n + 1), el('span', { class: 'pre' }, highlight(c.def, r)));
+          el('span', { class: 'num' }, n < 0 ? '–' : n + 1), el('span', { class: 'pre' }, highlight(c.term, r)));
       }));
       list.scrollTop = 0;
     }

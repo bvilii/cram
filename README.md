@@ -14,7 +14,7 @@ on Android as an app ("Add to Home screen" / "Install app" in Chrome).
   shuffle, read aloud, then review the cards you missed or skipped. Drag the slider to go to any card,
   hold ‹ or › to run through them, or tap the counter to type a number.
   The pencil edits or deletes the card you are looking at, and the plus adds a new one.
-  The magnifier searches the definitions, ignoring capitals and accents, and opens the card you pick.
+  The magnifier searches the terms, ignoring capitals and accents, and opens the card you pick.
 - **Learn:** rounds of 7 cards. Each card is first asked as multiple choice, then as a written
   answer. Missed cards come back in the same round. Progress is saved.
 - **Test:** true or false, multiple choice and written questions, then a score.

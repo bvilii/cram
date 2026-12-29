@@ -1,6 +1,6 @@
 // Offline support: serve from the cache first, refresh the cache in the background.
 // A new version is picked up on the next launch after it has been downloaded.
-const CACHE = 'cram-v16';
+const CACHE = 'cram-v17';
 const FILES = ['./', './index.html', './decks.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
