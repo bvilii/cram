@@ -140,10 +140,10 @@ input.count-in{width:84px;flex:none;text-align:center}
 .edit-card{box-sizing:border-box;width:min(640px,100vw - 24px);max-height:calc(100dvh - 24px);margin:12px auto auto;padding:12px 16px 4px;overflow:auto;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);color:var(--text)}
 .edit-card::backdrop{background:rgba(0,0,0,.55)}
 .edit-card textarea{resize:none;max-height:32dvh;overflow:auto}
-.drawer{width:min(440px,100vw - 32px);height:100dvh;max-width:none;max-height:none;margin:0 0 0 auto;padding:calc(12px + env(safe-area-inset-top)) 14px 0;border:0;border-left:1px solid var(--border);background:var(--bg);color:var(--text);overflow:hidden}
+.drawer{width:min(440px,100vw - 32px);height:100dvh;max-width:none;max-height:none;margin:0 auto 0 0;padding:calc(12px + env(safe-area-inset-top)) 14px 0;border:0;border-right:1px solid var(--border);background:var(--bg);color:var(--text);overflow:hidden}
 .drawer[open]{display:flex;flex-direction:column;animation:drawer .18s ease}
 .drawer::backdrop{background:rgba(0,0,0,.45)}
-@keyframes drawer{from{transform:translateX(100%)}}
+@keyframes drawer{from{transform:translateX(-100%)}}
 .drawer-top{display:flex;align-items:center;gap:6px}
 .drawer>p{margin:8px 2px}
 .found{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px;margin-right:-14px;padding:0 14px calc(14px + env(safe-area-inset-bottom)) 0}
@@ -1017,7 +1017,7 @@ function viewFlash(d, subset) {
       el('div', { class: 'drawer-top' }, inp, iconBtn('x', 'Close', () => shut(), '', 'Esc')), info, list);
     const shut = openDialog(dlg);
     // a click beside the panel closes it
-    dlg.addEventListener('pointerdown', e => { if (e.target === dlg && e.clientX < dlg.getBoundingClientRect().left) shut(); });
+    dlg.addEventListener('pointerdown', e => { if (e.target === dlg && e.clientX > dlg.getBoundingClientRect().right) shut(); });
     find(); inp.focus(); inp.select();
   }
 
