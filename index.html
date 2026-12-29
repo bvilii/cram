@@ -140,10 +140,22 @@ input.count-in{width:84px;flex:none;text-align:center}
 .edit-card{box-sizing:border-box;width:min(640px,100vw - 24px);max-height:calc(100dvh - 24px);margin:12px auto auto;padding:12px 16px 4px;overflow:auto;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);color:var(--text)}
 .edit-card::backdrop{background:rgba(0,0,0,.55)}
 .edit-card textarea{resize:none;max-height:32dvh;overflow:auto}
+.drawer{width:min(440px,100vw - 32px);height:100dvh;max-width:none;max-height:none;margin:0 0 0 auto;padding:calc(12px + env(safe-area-inset-top)) 14px 0;border:0;border-left:1px solid var(--border);background:var(--bg);color:var(--text);overflow:hidden}
+.drawer[open]{display:flex;flex-direction:column;animation:drawer .18s ease}
+.drawer::backdrop{background:rgba(0,0,0,.45)}
+@keyframes drawer{from{transform:translateX(100%)}}
+.drawer-top{display:flex;align-items:center;gap:6px}
+.drawer>p{margin:8px 2px}
+.found{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px;margin-right:-14px;padding:0 14px calc(14px + env(safe-area-inset-bottom)) 0}
+.hit{display:flex;gap:10px;flex:none;width:100%;padding:12px;text-align:left}
+.hit:hover,.hit:focus-visible{border-color:var(--accent)}
+.hit .num{flex:none;min-width:26px;text-align:right;font-size:14px;line-height:1.65;color:var(--muted);font-variant-numeric:tabular-nums}
+.hit .pre{min-width:0}
+mark{background:var(--accent-soft);color:var(--accent);font-weight:700;border-radius:3px}
 .edit-del{margin:4px 0 12px}
 .edit-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .flash-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.tools{display:flex;justify-content:center;gap:8px;margin-top:8px}
+.tools{display:flex;justify-content:center;gap:min(8px,1vw);margin-top:8px}
 /* learn & test */
 .q{position:relative;padding:40px 20px 24px;margin:12px 0;min-height:140px;display:grid;align-items:center}
 .opts{display:grid;gap:10px}
@@ -173,7 +185,7 @@ input.count-in{width:84px;flex:none;text-align:center}
 .score .big{font-size:44px;font-weight:800;color:var(--accent)}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;transition:.2s;background:var(--text);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;pointer-events:none;z-index:20;max-width:90vw}
 #toast.show{opacity:1;transform:translate(-50%,0)}
-@media (prefers-reduced-motion:reduce){.flip,.swipe,.progress>i{transition:none}}
+@media (prefers-reduced-motion:reduce){.flip,.swipe,.progress>i{transition:none}.drawer[open]{animation:none}}
 </style>
 </head>
 <body>
@@ -324,6 +336,7 @@ const ICONS = {
   cards: '<rect x="3" y="7" width="14" height="13" rx="2"/><path d="M7 4h12a2 2 0 012 2v11"/>',
   learn: '<path d="M20 12a8 8 0 11-2.3-5.6"/><path d="M20 4v5h-5"/><path d="M9 12l2 2 4-4"/>',
   test: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 13l2 2 4-4"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   export: '<path d="M12 15V3M7 8l5-5 5 5M4 17v3h16v-3"/>',
   import: '<path d="M12 3v12M7 10l5 5 5-5M4 17v3h16v-3"/>',
   shuffle: '<path d="M3 7h3c4 0 6 10 10 10h5M18 14l3 3-3 3M3 17h3c1.6 0 2.8-1.6 4-3.5M14 7h7M18 4l3 3-3 3"/>',
@@ -795,6 +808,70 @@ function emptyStudy(d, title) {
     el('p', null, 'There are no cards to study in this set yet.'),
     el('button', { class: 'btn primary', onclick: () => go('/edit/' + d.id, true) }, 'Add cards')));
 }
+// shows a dialog and returns the function that closes it
+function openDialog(dlg) {
+  dlg.addEventListener('close', () => dlg.remove());
+  onCleanup(() => dlg.remove());
+  document.body.append(dlg);
+  dlg.showModal();
+  return () => { dlg.close(); dlg.remove(); };
+}
+// onDelete returns false to keep the dialog open
+function cardDialog(title, card, onDef, onSave, onDelete) {
+  const field = (label, text) => {
+    const t = el('textarea', { rows: 2, required: true, value: text, oninput: () => autoGrow(t) });
+    return { t, row: el('label', { class: 'field' }, el('span', null, label), t) };
+  };
+  const term = field('Term', card.term), def = field('Definition', card.def);
+  const store = () => {
+    for (const { t } of [term, def]) if (!t.value.trim()) { t.value = ''; t.reportValidity(); return; }
+    shut(); onSave(term.t.value.trim(), def.t.value.trim());
+  };
+  // the buttons are at the top, where the phone's keyboard can't cover them
+  const dlg = el('dialog', { class: 'edit-card', 'aria-label': title },
+    el('div', { class: 'edit-top' },
+      el('button', { type: 'button', class: 'btn slim', onclick: () => shut() }, 'Cancel'),
+      el('b', null, title),
+      el('button', { type: 'button', class: 'btn primary slim', onclick: store }, 'Save')),
+    term.row, def.row,
+    onDelete ? el('button', { type: 'button', class: 'btn bad block edit-del', onclick: () => { if (onDelete() !== false) shut(); } }, icon('trash'), 'Delete card') : null);
+  dlg.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); store(); } });
+  const shut = openDialog(dlg);
+  autoGrow(term.t); autoGrow(def.t);
+  const t = (onDef ? def : term).t;
+  t.focus(); t.setSelectionRange(t.value.length, t.value.length);
+}
+// text without capitals and accents; at[k] is where its k-th character was
+function fold(text) {
+  let out = '';
+  const at = [];
+  for (let k = 0; k < text.length; k++) {
+    const f = text[k].normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+    for (const ch of f) { out += ch; at.push(k); }
+  }
+  return { text: out, at };
+}
+// where the words are in the text, or null when one of them is missing
+function matches(text, words) {
+  const f = fold(text), hit = [];
+  for (const w of words) {
+    let p = f.text.indexOf(w);
+    if (p < 0) return null;
+    for (; p >= 0; p = f.text.indexOf(w, p + w.length)) hit.push([f.at[p], f.at[p + w.length - 1] + 1]);
+  }
+  return hit.sort((a, b) => a[0] - b[0]);
+}
+function highlight(text, ranges) {
+  const out = [];
+  let end = 0;
+  for (const [a, b] of ranges) {
+    if (b <= end) continue;
+    const from = Math.max(a, end);
+    out.push(text.slice(end, from), el('mark', null, text.slice(from, b)));
+    end = b;
+  }
+  return [...out, text.slice(end)];
+}
 function viewFlash(d, subset) {
   runCleanup();
   const o = d.opts;
@@ -802,7 +879,7 @@ function viewFlash(d, subset) {
   if (!order.length) return emptyStudy(d, 'Flashcards');
   if (o.shuffle) shuffle(order);
   d.used = Date.now(); save();
-  let i = 0, flipped = false, busy = false;
+  let i = 0, flipped = false, busy = false, query = '';
   let markTimer = 0;
   const marks = []; // per position: true = know, false = still learning, empty = not sorted
   const counter = el('button', { type: 'button', class: 'count', title: 'Go to a card number', onclick: askNumber });
@@ -815,9 +892,11 @@ function viewFlash(d, subset) {
   const swipe = el('div', { class: 'swipe' }, flip);
   const stage = el('div', { class: 'stage', tabindex: 0, 'aria-label': 'Card. Tap to flip.' }, swipe);
   const starBtn = iconBtn('star', 'Star this card', () => { const c = order[i]; if (!c) return; c.star = !c.star; starBtn.classList.toggle('on', c.star); save(); }, 'star');
+  const scrub = el('div', { class: 'scrub' }, prevBtn, rail, nextBtn);
+  const searchBtn = iconBtn('search', 'Search', openSearch, '', 'F');
   const area = el('div', { class: 'flash-area' },
     stage,
-    el('div', { class: 'scrub', hidden: order.length < 2 }, prevBtn, rail, nextBtn),
+    scrub,
     el('div', { class: 'flash-btns' },
       el('button', { class: 'btn bad', onclick: () => mark(false) }, icon('x'), 'Still learning'),
       el('button', { class: 'btn good', onclick: () => mark(true) }, icon('check'), 'Know it')),
@@ -826,9 +905,10 @@ function viewFlash(d, subset) {
       iconBtn('shuffle', o.shuffle ? 'Shuffle is on' : 'Shuffle', () => { o.shuffle = !o.shuffle; save(); toast(o.shuffle ? 'Shuffled' : 'Shuffle off'); viewFlash(d, subset); }, o.shuffle ? 'toggled' : ''),
       iconBtn('speaker', 'Read aloud', () => { const c = order[i]; if (c) { const s = sides(d, c); speak(flipped ? s.a : s.q); } }),
       iconBtn('edit', 'Edit this card', editCard, '', 'E'),
+      iconBtn('plus', 'New card', addCard, '', 'N'),
       starBtn),
     el('p', { class: 'muted small center' }, 'Tap the card to flip it. Swipe right if you know it, left if not.'));
-  screen(subset ? 'Flashcards: review' : 'Flashcards', '/deck/' + d.id, counter, area);
+  screen(subset ? 'Flashcards: review' : 'Flashcards', '/deck/' + d.id, [counter, searchBtn], area);
   document.documentElement.classList.add('lock');
   cleanups.push(() => document.documentElement.classList.remove('lock'));
 
@@ -843,14 +923,19 @@ function viewFlash(d, subset) {
     face(front, s.ql, s.q); face(backFace, s.al, s.a);
     // a long text may scroll inside the card; elsewhere every touch drives the swipe
     for (const f of [front, backFace]) f.classList.toggle('scrolls', f.scrollHeight > f.clientHeight + 2);
+    place();
+    starBtn.classList.toggle('on', c.star);
+  }
+  // the counter and the slider
+  function place() {
     counter.textContent = `${i + 1} / ${order.length}`;
+    slider.max = order.length; scrub.hidden = order.length < 2;
     counter.setAttribute('aria-label', `Card ${i + 1} of ${order.length}. Go to a card number`);
     slider.value = i + 1; bubble.textContent = i + 1;
     // the middle of the 28px thumb, which stays inside the rail at both ends
     const at = order.length > 1 ? i / (order.length - 1) : 0;
     rail.style.setProperty('--at', `calc(14px + ${at} * (100% - 28px))`);
     prevBtn.disabled = i === 0; nextBtn.disabled = i === order.length - 1;
-    starBtn.classList.toggle('on', c.star);
   }
   const toggle = () => { flipped = !flipped; flip.classList.toggle('flipped', flipped); };
   function mark(ok) {
@@ -878,48 +963,62 @@ function viewFlash(d, subset) {
     settle();
     const c = order[i];
     if (!c) return finish();
-    const side = flipped, onDef = flipped === (o.answer === 'def');
-    const field = (label, text) => {
-      const t = el('textarea', { rows: 2, required: true, value: text, oninput: () => autoGrow(t) });
-      return { t, row: el('label', { class: 'field' }, el('span', null, label), t) };
-    };
-    const term = field('Term', c.term), def = field('Definition', c.def);
-    const store = () => {
-      for (const { t } of [term, def]) if (!t.value.trim()) { t.value = ''; t.reportValidity(); return; }
-      if (term.t.value !== c.term || def.t.value !== c.def) {
-        c.term = term.t.value.trim(); c.def = def.t.value.trim(); c.own = true;
+    const side = flipped;
+    cardDialog('Edit card', c, flipped === (o.answer === 'def'), (term, def) => {
+      if (term !== c.term || def !== c.def) {
+        c.term = term; c.def = def; c.own = true;
         saveNow(); toast('Card saved');
       }
-      shut();
       show();
       if (side) { flip.classList.add('instant'); toggle(); void flip.offsetWidth; flip.classList.remove('instant'); }
-    };
-    const remove = () => {
-      if (!confirmDelete(c)) return;
+    }, () => {
+      if (!confirmDelete(c)) return false;
       deleteCard(d, c); saveNow();
-      shut(); toast('Card deleted');
+      toast('Card deleted');
       order.splice(i, 1); marks.splice(i, 1);
-      if (!order.length) return emptyStudy(d, 'Flashcards');
-      slider.max = order.length;
-      jump(i);
+      if (order.length) jump(i); else emptyStudy(d, 'Flashcards');
+    });
+  }
+  // the new card goes to the end of the set and of this round; the card on screen stays
+  function addCard() {
+    settle();
+    if (i >= order.length) return finish();
+    cardDialog('New card', { term: '', def: '' }, false, (term, def) => {
+      const c = newCard(term, def);
+      d.cards.push(c); order.push(c); saveNow(); place();
+      toast(`Card added as number ${order.length}`);
+    });
+  }
+  function openSearch() {
+    settle();
+    if (i >= order.length) return finish();
+    const list = el('div', { class: 'found' }), info = el('p', { class: 'muted small', role: 'status' });
+    const inp = el('input', { type: 'text', value: query, placeholder: 'Search in definitions', 'aria-label': 'Search in definitions', autocomplete: 'off', enterkeyhint: 'search', oninput: () => { query = inp.value; find(); } });
+    const open = c => {
+      let n = order.indexOf(c);
+      // not in this round (for example only starred cards are): it comes next
+      if (n < 0) { n = i + 1; order.splice(n, 0, c); marks.splice(n, 0, undefined); }
+      shut(); jump(n);
     };
-    // the buttons are at the top, where the phone's keyboard can't cover them
-    const dlg = el('dialog', { class: 'edit-card', 'aria-label': 'Edit card' },
-      el('div', { class: 'edit-top' },
-        el('button', { type: 'button', class: 'btn slim', onclick: () => shut() }, 'Cancel'),
-        el('b', null, 'Edit card'),
-        el('button', { type: 'button', class: 'btn primary slim', onclick: store }, 'Save')),
-      term.row, def.row,
-      el('button', { type: 'button', class: 'btn bad block edit-del', onclick: remove }, icon('trash'), 'Delete card'));
-    dlg.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); store(); } });
-    const shut = () => { dlg.close(); dlg.remove(); };
-    dlg.addEventListener('close', () => dlg.remove());
-    onCleanup(() => dlg.remove());
-    document.body.append(dlg);
-    dlg.showModal();
-    autoGrow(term.t); autoGrow(def.t);
-    const t = (onDef ? def : term).t;
-    t.focus(); t.setSelectionRange(t.value.length, t.value.length);
+    function find() {
+      const words = fold(query).text.split(/\s+/).filter(Boolean);
+      const hits = [];
+      if (words.length) for (const c of d.cards) { const r = matches(c.def, words); if (r) hits.push([c, r]); }
+      info.textContent = words.length ? (hits.length ? plural(hits.length, 'card') : 'No definition matches') : 'Capitals and accents do not matter.';
+      list.replaceChildren(...hits.map(([c, r]) => {
+        const n = order.indexOf(c);
+        return el('button', { type: 'button', class: 'card hit', onclick: () => open(c) },
+          el('span', { class: 'num' }, n < 0 ? '–' : n + 1), el('span', { class: 'pre' }, highlight(c.def, r)));
+      }));
+      list.scrollTop = 0;
+    }
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && list.firstChild) { e.preventDefault(); e.stopPropagation(); list.firstChild.click(); } });
+    const dlg = el('dialog', { class: 'drawer', 'aria-label': 'Search' },
+      el('div', { class: 'drawer-top' }, inp, iconBtn('x', 'Close', () => shut(), '', 'Esc')), info, list);
+    const shut = openDialog(dlg);
+    // a click beside the panel closes it
+    dlg.addEventListener('pointerdown', e => { if (e.target === dlg && e.clientX < dlg.getBoundingClientRect().left) shut(); });
+    find(); inp.focus(); inp.select();
   }
 
   // moving between cards without sorting them
@@ -969,7 +1068,7 @@ function viewFlash(d, subset) {
     inp.focus();
   }
   function finish() {
-    counter.remove();
+    counter.remove(); searchBtn.remove();
     const again = order.filter((c, n) => marks[n] === false), skipped = order.filter((c, n) => marks[n] == null);
     const know = order.length - again.length - skipped.length, all = !again.length && !skipped.length;
     area.replaceChildren(el('div', { class: 'card done' },
@@ -1015,6 +1114,8 @@ function viewFlash(d, subset) {
     else if (e.key === 'ArrowLeft') mark(false);
     else if (e.key === 'Backspace' || e.key === 'z') { e.preventDefault(); step(-1); }
     else if (e.key === 'e' || e.key === 'E') { e.preventDefault(); editCard(); }
+    else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); addCard(); }
+    else if (e.key === 'f' || e.key === 'F') { e.preventDefault(); openSearch(); }
     else if (e.key === 'PageDown' || e.key === 'PageUp') { e.preventDefault(); step(e.key === 'PageDown' ? 10 : -10); }
     else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); jump(e.key === 'Home' ? 0 : order.length - 1); }
   });
