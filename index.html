@@ -277,11 +277,14 @@ const db = loadDb();
     const own = new Map((had ? old.cards : []).filter(c => c.own).map(c => [c.id, c]));
     const gone = new Set(old && old.gone);
     const cards = b.cards.filter(c => !gone.has(c.id)).map(c => {
-      if (own.has(c.id)) return own.get(c.id);
-      const p = prev.get(c.term.trim());
+      const o = own.get(c.id);
+      if (o && (o.term !== c.term || o.def !== c.def)) return o;
+      const p = o || prev.get(c.term.trim());
       return { id: c.id, term: c.term, def: c.def, star: p ? p.star : false, lv: p ? p.lv : 0 };
     });
     cards.push(...[...own.values()].filter(c => !ids.has(c.id)));
+    // a version can bring its own order, which replaces the user's once
+    if (old && had < (b.order || 0)) old.sorted = undefined;
     if (old && old.sorted) {
       const at = new Map(old.cards.map((c, n) => [c.id, n]));
       cards.sort((x, y) => (at.get(x.id) ?? Infinity) - (at.get(y.id) ?? Infinity) || 0);

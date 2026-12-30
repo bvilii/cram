@@ -22,7 +22,7 @@ on Android as an app ("Add to Home screen" / "Install app" in Chrome).
 - **Answer checking:** ignores case and punctuation, and accepts `a / b` alternatives and a
   missing `(note)`. A small typo or a missing accent counts as correct, and you are shown the exact answer.
 - **Backup:** export one set from its page, or save all of them in Settings, to a JSON file. Restore either one in Settings.
-- **Built-in sets:** sets in `decks.js` are added on first start. A deleted one stays deleted; raising its `v` updates open copies and keeps stars and progress for cards whose term did not change, and every card you edited or added. Cards you deleted stay deleted, and your own order stays.
+- **Built-in sets:** sets in `decks.js` are added on first start. A deleted one stays deleted; raising its `v` updates open copies and keeps stars and progress for cards whose term did not change, and every card you edited or added. Cards you deleted stay deleted, and your own order stays unless the new version sets `order` to its `v`.
 - **Keyboard:** Esc goes back on every screen. Flashcards: Space flips, → know it, ← still learning,
   Backspace goes back one card, E edits the current one (Ctrl+Enter saves), N adds a card, F opens the card list, Page Up and Page Down move 10 cards, Home and End go to the ends.
 - Light and dark themes.
